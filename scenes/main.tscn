@@ -9,7 +9,7 @@
 [ext_resource type="Script" path="res://scripts/deep_forest_border.gd" id="7_forest"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_tipki"]
-size = Vector2(1024, 32)
+size = Vector2(1600, 32)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_85g3d"]
 size = Vector2(1024, 32)

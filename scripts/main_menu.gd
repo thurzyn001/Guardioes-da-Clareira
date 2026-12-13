@@ -105,9 +105,9 @@ func _build_menu_ui() -> void:
 
 	_start_button = SettingsPanels.make_button("Iniciar", _on_start_pressed, 148.0, 20.0)
 	vbox.add_child(_start_button)
-	vbox.add_child(SettingsPanels.make_button("Musica e Sons", func() -> void: _show_panel(_sound_panel), 148.0, 20.0))
+	vbox.add_child(SettingsPanels.make_button("Música e Sons", func() -> void: _show_panel(_sound_panel), 148.0, 20.0))
 	vbox.add_child(SettingsPanels.make_button("Controles", func() -> void: _show_panel(_controls_panel), 148.0, 20.0))
-	vbox.add_child(SettingsPanels.make_button("Creditos", func() -> void: _show_panel(_credits_panel), 148.0, 20.0))
+	vbox.add_child(SettingsPanels.make_button("Créditos", func() -> void: _show_panel(_credits_panel), 148.0, 20.0))
 	vbox.add_child(SettingsPanels.make_button("Sair", _on_quit_pressed, 148.0, 20.0))
 
 	_sound_panel = SettingsPanels.create_sound_panel(func() -> void: _show_panel(_main_card))

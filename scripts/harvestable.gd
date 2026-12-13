@@ -12,6 +12,8 @@ const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 @export var drop_min: int = 2
 @export var drop_max: int = 3
 @export var hit_particle_color: Color = Color(0.6, 0.88, 0.45, 1.0)
+@export var can_hold_lore_letter: bool = true
+@export var lore_anchor_offset: Vector2 = Vector2.ZERO
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var hit_particles: CPUParticles2D = $HitParticles
@@ -29,10 +31,32 @@ func _ready() -> void:
 	_base_sprite_pos = sprite.position
 	hit_particles.color = hit_particle_color
 	hp_bar_bg.visible = false
+	add_to_group("harvestables")
+	add_to_group("lore_anchor_hosts")
 	if resource_kind == "tree":
 		add_to_group("trees")
 	elif resource_kind == "rock":
 		add_to_group("rocks")
+
+
+func get_lore_anchor_descriptor() -> Dictionary:
+	if _is_breaking or not can_hold_lore_letter:
+		return {}
+	var offset := lore_anchor_offset
+	if offset == Vector2.ZERO:
+		if resource_kind == "tree":
+			offset = Vector2(2.0, -8.0)
+		elif resource_kind == "rock":
+			offset = Vector2(1.5, -8.0)
+		else:
+			offset = Vector2(0.0, -8.0)
+	return {
+		"kind": resource_kind,
+		"host": self,
+		"world_pos": global_position,
+		"visual_offset": offset,
+		"z_offset": 1,
+	}
 
 
 func rustle_leaves(leaf_count: int = 3) -> void:

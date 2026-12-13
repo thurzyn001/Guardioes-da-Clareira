@@ -36,9 +36,9 @@ func _build_panels() -> void:
 	pause_vbox.add_child(pause_title)
 
 	pause_vbox.add_child(SettingsPanels.make_button("Continuar", toggle_pause, 138.0, 18.0))
-	pause_vbox.add_child(SettingsPanels.make_button("Musica e Sons", func() -> void: show_subpanel(_sound_panel), 138.0, 18.0))
+	pause_vbox.add_child(SettingsPanels.make_button("Música e Sons", func() -> void: show_subpanel(_sound_panel), 138.0, 18.0))
 	pause_vbox.add_child(SettingsPanels.make_button("Controles", func() -> void: show_subpanel(_controls_panel), 138.0, 18.0))
-	pause_vbox.add_child(SettingsPanels.make_button("Creditos", func() -> void: show_subpanel(_credits_panel), 138.0, 18.0))
+	pause_vbox.add_child(SettingsPanels.make_button("Créditos", func() -> void: show_subpanel(_credits_panel), 138.0, 18.0))
 	pause_vbox.add_child(SettingsPanels.make_button("Menu Principal", _go_to_main_menu, 138.0, 18.0))
 	pause_vbox.add_child(SettingsPanels.make_button("Sair do Jogo", _quit_game, 138.0, 18.0))
 

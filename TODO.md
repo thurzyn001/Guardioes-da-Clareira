@@ -71,7 +71,7 @@ Prioridades:
 - [x] Definir o que existe além do muro de pedra (`docs/GAME_DESIGN.md`)
 - [x] Definir o papel das lanternas e da luz na gameplay (`docs/GAME_DESIGN.md`)
 - [x] Criar objetivo inicial claro para o jogador (`ObjectiveHud` — *Primeiros Passos*)
-- [x] Expandir placas e fragmentos de lore pela clareira (`4` placas com `LoreSign.setup(...)`)
+- [x] Expandir fragmentos de lore pela clareira (`4` cartas em formato de poema via `LoreLetterCatalog` + spawn aleatório extensível em `LoreLetterSpawner` no chão, muro, árvores, pedras e locais/recursos futuros)
 - [x] Decidir sobre ciclo dia/noite (`docs/GAME_DESIGN.md`: ciclo suave dentro da clareira, escuridão contínua além do muro)
 - [x] Decidir sobre inimigos vs tensão ambiental (`docs/GAME_DESIGN.md`: foco em furtividade/luz e tensão ambiental)
 - [x] Planejar sistema de save do progresso (`docs/GAME_DESIGN.md`: schema JSON `user://savegame.json`)

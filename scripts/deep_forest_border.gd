@@ -27,16 +27,28 @@ var _warn_cooldown: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group("lore_anchor_providers")
 	y_sort_enabled = true
 	_halo_tex = _create_glow_texture(44)
 	_build_dark_forest_ground()
 	_build_entrance_path()
 	_build_mossy_walls_and_lights()
 	_build_deep_pines()
-	_build_lore_signs()
 	_build_yellow_eyes()
 	_build_buzz_audio()
 	_build_threshold_warning()
+
+
+func get_lore_anchor_spots() -> Array[Dictionary]:
+	var spots: Array[Dictionary] = []
+	for wx in [-416.0, -352.0, -256.0, -160.0, -64.0, 56.0, 152.0, 256.0, 352.0, 416.0]:
+		spots.append({
+			"kind": "wall",
+			"world_pos": to_global(Vector2(wx, WALL_Y + 2.0)),
+			"visual_offset": Vector2(0.0, -9.0),
+			"z_offset": 1,
+		})
+	return spots
 
 
 func _exit_tree() -> void:
@@ -250,40 +262,6 @@ func _build_deep_pines() -> void:
 		add_child(gate_pine)
 
 
-func _build_lore_signs() -> void:
-	var north_sign := LoreSign.new()
-	north_sign.setup("north_gate", "Placa do Portao:", LoreSign.POEM_TEXT)
-	north_sign.position = Vector2(22.0, WALL_Y + 18.0)
-	add_child(north_sign)
-
-	var west_sign := LoreSign.new()
-	west_sign.setup(
-		"west_watch",
-		"Registro do Vigia:",
-		"\"Os postes do muro consomem resina dos pinheiros da clareira.\nEnquanto o zumbido ambar soar, o que vive no norte nao cruza a pedra.\n\nO ultimo vigia partiu pela trilha levando apenas uma tocha fraca.\nDeixou suas ferramentas de pedra para quem despertasse aqui depois.\""
-	)
-	west_sign.position = Vector2(-310.0, -170.0)
-	add_child(west_sign)
-
-	var east_sign := LoreSign.new()
-	east_sign.setup(
-		"east_pact",
-		"Marco Entalhado:",
-		"\"Passos apressados assustam os esquilos e guaxinins da clareira;\nquem caminha devagar ou agacha ve a floresta viva de perto.\n\nJunte madeira e pedra antes que a neblina desca do norte.\nToda lanterna erguida amplia o refugio onde podemos descansar.\""
-	)
-	east_sign.position = Vector2(315.0, -135.0)
-	add_child(east_sign)
-
-	var south_sign := LoreSign.new()
-	south_sign.setup(
-		"south_camp",
-		"Bilhete Desbotado:",
-		"\"Se voce acordou sem lembrar o proprio nome, nao tema:\na clareira sempre acolhe quem chega cansado.\n\nCorte madeira, quebre rochas e leia os avisos deixados no caminho.\nAlem do muro ficam os Santuarios Apagados — mas so va quando tiver luz.\""
-	)
-	south_sign.position = Vector2(-48.0, 295.0)
-	add_child(south_sign)
-
-
 func _build_yellow_eyes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77712
@@ -353,7 +331,7 @@ func _build_buzz_audio() -> void:
 
 func _build_threshold_warning() -> void:
 	_threshold_warn_label = Label.new()
-	_threshold_warn_label.text = "Esta escuro demais... perigoso entrar sem uma fonte de luz."
+	_threshold_warn_label.text = "Está escuro demais... é perigoso entrar sem uma fonte de luz."
 	_threshold_warn_label.position = Vector2(-115.0, -502.0)
 	_threshold_warn_label.custom_minimum_size = Vector2(230.0, 14.0)
 	_threshold_warn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

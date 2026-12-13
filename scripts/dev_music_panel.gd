@@ -79,7 +79,7 @@ func _build_visuals() -> void:
 	vbox.add_child(hdr_row)
 
 	var hdr := Label.new()
-	hdr.text = "Musica"
+	hdr.text = "Música"
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_theme_font_size_override("font_size", 10)
 	hdr.add_theme_color_override("font_color", Color(1.0, 0.86, 0.48, 1.0))

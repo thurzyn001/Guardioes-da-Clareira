@@ -252,12 +252,12 @@ func set_music_mode(mode: MusicMode) -> void:
 func get_music_mode_label() -> String:
 	match music_mode:
 		MusicMode.ORDER:
-			return "Ordem Padrao"
+			return "Ordem Padrão"
 		MusicMode.SHUFFLE:
-			return "Aleatorio"
+			return "Aleatório"
 		MusicMode.SELECT:
 			return "Selecione"
-	return "Ordem Padrao"
+	return "Ordem Padrão"
 
 
 func get_track_count() -> int:

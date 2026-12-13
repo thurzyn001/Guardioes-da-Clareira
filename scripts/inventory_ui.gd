@@ -181,7 +181,7 @@ func _build_ui() -> void:
 	_inventory_panel.add_child(inv_vbox)
 
 	var title := Label.new()
-	title.text = "Inventario  (E para fechar)"
+	title.text = "Inventário  (E para fechar)"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 10)
 	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.78, 1.0))
@@ -348,7 +348,7 @@ func _refresh_all() -> void:
 		_update_slot_button(_inv_buttons[i], i, i == Inventory.selected_hotbar_index, i == _move_source_index)
 
 	var equipped := Inventory.get_equipped_item()
-	_equipped_label.text = equipped.display_name if equipped else "Mao livre"
+	_equipped_label.text = equipped.display_name if equipped else "Mão livre"
 
 
 func _update_slot_button(btn: InventorySlotButton, slot_index: int, is_selected: bool, is_move_source: bool) -> void:

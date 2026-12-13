@@ -7,7 +7,7 @@
 
 ## 1. Premissa Oficial
 
-Em uma clareira serena cercada por pinheiros antigos e um muro de pedra coberto de musgo, você desperta sem nome nem lembranças, cercado apenas pelo canto dos pássaros, pequenos animais curiosos e ferramentas simples de pedra. Durante a calmaria do refúgio iluminado por lanternas âmbar, o jogador coleta recursos, observa a natureza viva e decifra placas deixadas pelos últimos vigias; mas além do portão norte estende-se um bosque sem sol onde olhos amarelos vigiam na escuridão — e restaurar a luz será a única forma de descobrir o que aconteceu ao lugar e a quem você é.
+Em uma clareira serena cercada por pinheiros antigos e um muro de pedra coberto de musgo, você desperta sem nome nem lembranças, cercado apenas pelo canto dos pássaros, pequenos animais curiosos e ferramentas simples de pedra. Durante a calmaria do refúgio iluminado por lanternas âmbar, o jogador coleta recursos, observa a natureza viva e decifra cartas poéticas deixadas pelos últimos vigias (caídas no chão, presas no muro ou em árvores e pedras); mas além do portão norte estende-se um bosque sem sol onde olhos amarelos vigiam na escuridão — e restaurar a luz será a única forma de descobrir o que aconteceu ao lugar e a quem você é.
 
 ---
 

@@ -35,9 +35,9 @@ func reset_to_default() -> void:
 
 func _register_default_items() -> void:
 	_register("stone_sword", "Espada de Pedra", "Causa dano apenas em criaturas e inimigos.", "res://assets/sprites/items/stone_sword.png", true, "sword", 1, "enemy", 2, 1)
-	_register("stone_pickaxe", "Picareta de Pedra", "Quebra apenas pedras e minerios.", "res://assets/sprites/items/stone_pickaxe.png", true, "pickaxe", 0, "rock", 2, 1)
-	_register("stone_axe", "Machado de Pedra", "Corta apenas arvores.", "res://assets/sprites/items/stone_axe.png", true, "axe", 0, "tree", 2, 1)
-	_register("wood", "Madeira", "Recurso obtido ao cortar arvores.", "res://assets/sprites/items/wood.png", false, "", 0, "", 0, 99)
+	_register("stone_pickaxe", "Picareta de Pedra", "Quebra apenas pedras e minérios.", "res://assets/sprites/items/stone_pickaxe.png", true, "pickaxe", 0, "rock", 2, 1)
+	_register("stone_axe", "Machado de Pedra", "Corta apenas árvores.", "res://assets/sprites/items/stone_axe.png", true, "axe", 0, "tree", 2, 1)
+	_register("wood", "Madeira", "Recurso obtido ao cortar árvores.", "res://assets/sprites/items/wood.png", false, "", 0, "", 0, 99)
 	_register("stone", "Pedra", "Recurso obtido ao quebrar rochas.", "res://assets/sprites/items/stone.png", false, "", 0, "", 0, 99)
 
 

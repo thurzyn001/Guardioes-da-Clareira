@@ -10,7 +10,7 @@ O jogo é um projeto Godot 4.8 em GDScript, com renderização GL Compatibility 
 flowchart TD
     Menu["scenes/main_menu.tscn<br/>main_menu.gd"] --> Main["scenes/main.tscn"]
     Main --> Player["Player<br/>player.gd + 5 componentes"]
-    Main --> Spawner["WorldSpawner<br/>world_spawner.gd"]
+    Main --> Spawner["WorldSpawner<br/>world_spawner.gd + LoreLetterSpawner"]
     Main --> Forest["DeepForestBorder<br/>deep_forest_border.gd"]
     Main --> Ambience["NatureAmbience<br/>nature_ambience.gd"]
     Main --> UI["InventoryUI<br/>inventory_ui.gd + Pause/Objective"]
@@ -23,7 +23,7 @@ flowchart TD
     UI --> Audio
     Menu --> Audio
     Ambience --> Critters["Bird e Critters"]
-    Forest --> Lore["LoreSign<br/>lore_sign.gd"]
+    Spawner --> Lore["LoreSign (Cartas)<br/>lore_sign.gd + LoreLetterCatalog"]
 ```
 
 ## Fluxo de inicialização
@@ -116,8 +116,10 @@ As músicas atuais estão em WAV e dominam o tamanho do repositório. Converter 
 
 ### Mundo, floresta e lore
 
-- `scripts/deep_forest_border.gd`: constrói a borda da floresta profunda, muro, lanternas, olhos amarelos e 4 placas de lore espalhadas pela clareira
-- `scripts/lore_sign.gd`: placa interativa configurável (`setup(...)`) com sinal `sign_read(sign_id)` e texto digitado em caixa de diálogo
+- `scripts/deep_forest_border.gd`: constrói a borda da floresta profunda, muro, lanternas, olhos amarelos e fornece pontos de ancoragem no muro via grupo `lore_anchor_providers`
+- `scripts/lore_letter_catalog.gd`: catálogo dos 4 poemas das cartas deixadas e descrições por superfície (`chão`, `muro`, `árvore`, `pedra` e locais/recursos futuros)
+- `scripts/lore_letter_spawner.gd`: distribui as cartas aleatoriamente pelo chão e pelas superfícies registradas nos grupos `lore_anchor_providers` (locais/estruturas) e `lore_anchor_hosts` (recursos como árvores, pedras e novos tipos futuros)
+- `scripts/lore_sign.gd`: carta interativa configurável (`setup(...)`, `attach_to_anchor(...)`, queda automática para o chão via `detach_to_ground()` se o recurso hospedeiro for destruído), com sinal `sign_read(sign_id)` e caixa de diálogo
 - `scripts/nature_ambience.gd`: coordena pássaros, vento, folhas e critters
 - `scripts/wind_gust.gd`: rajada de vento visual/sonora
 - `scripts/bird.gd`: pássaro ambiente
@@ -146,7 +148,7 @@ Grande parte da UI é construída por código, não montada visualmente nas cena
 - `scripts/settings_panels.gd`: fábricas compartilhadas de painéis, botões, controles de áudio e créditos
 - `scripts/dev_music_panel.gd`: painel rápido de música
 - `scripts/now_playing_toast.gd`: aviso da faixa atual
-- `scripts/cursor_dot.gd`: cursor customizado (ocultado automaticamente quando modais ou placas estão abertos)
+- `scripts/cursor_dot.gd`: cursor customizado (ocultado automaticamente quando modais ou cartas estão abertos)
 
 Isso dá flexibilidade, mas torna ajustes visuais menos óbvios para quem espera encontrar tudo no editor de cenas.
 

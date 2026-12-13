@@ -7,9 +7,9 @@ const AMBIENT_WIND_PATH := "res://assets/audio/ambient/wind_grass.wav"
 const CHANNEL_ORDER := ["music", "sfx", "birds", "wind", "grass", "leaves"]
 
 const CHANNELS := {
-	"music": {"bus": "Music", "send": "Master", "label": "Musica", "default_vol": 0.55},
+	"music": {"bus": "Music", "send": "Master", "label": "Música", "default_vol": 0.55},
 	"sfx": {"bus": "SFX", "send": "Master", "label": "Efeitos (geral)", "default_vol": 0.80},
-	"birds": {"bus": "Birds", "send": "SFX", "label": "Passaros", "default_vol": 0.75},
+	"birds": {"bus": "Birds", "send": "SFX", "label": "Pássaros", "default_vol": 0.75},
 	"wind": {"bus": "Wind", "send": "SFX", "label": "Vento", "default_vol": 0.70},
 	"grass": {"bus": "Grass", "send": "SFX", "label": "Grama", "default_vol": 0.75},
 	"leaves": {"bus": "Leaves", "send": "SFX", "label": "Folhas", "default_vol": 0.75},

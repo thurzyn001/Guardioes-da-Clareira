@@ -85,7 +85,7 @@ func _spawn_full_warning_label() -> void:
 	if parent == null:
 		return
 	var lbl := Label.new()
-	lbl.text = "Inventario cheio!"
+	lbl.text = "Inventário cheio!"
 	lbl.position = global_position + Vector2(-42.0, -22.0)
 	lbl.custom_minimum_size = Vector2(84.0, 12.0)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

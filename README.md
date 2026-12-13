@@ -6,7 +6,7 @@ Protótipo de jogo 2D aconchegante em pixel art, feito em **Godot 4.8**, com exp
 
 ## Sobre o jogo
 
-Você controla um pequeno personagem de cabelo azul em uma clareira cercada por pinheiros. Durante o dia, o clima é calmo: dá para cortar árvores, quebrar pedras, coletar madeira e pedra, ouvir música, observar bichinhos e descansar. Mas as placas perto do muro contam outra história: olhos amarelos vigiam no escuro, e ninguém deveria entrar na floresta sem levar uma luz.
+Você controla um pequeno personagem de cabelo azul em uma clareira cercada por pinheiros. Durante o dia, o clima é calmo: dá para cortar árvores, quebrar pedras, coletar madeira e pedra, ouvir música, observar bichinhos e descansar. Mas as cartas deixadas pela clareira contam outra história: olhos amarelos vigiam no escuro, e ninguém deveria entrar na floresta sem levar uma luz.
 
 ## O que já existe
 
@@ -17,7 +17,7 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 - Inventário com hotbar de 6 slots e mochila, totalizando 18 slots
 - Itens coletáveis no chão e empilhamento de recursos
 - Mundo povoado por pássaros, esquilos, guaxinins, borboletas, joaninhas e minhocas
-- Floresta profunda, muro de pedra, lanternas, 4 placas de lore e checklist inicial (*Primeiros Passos*)
+- Floresta profunda, muro de pedra, lanternas, 4 cartas poéticas deixadas em locais aleatórios (chão, muro, árvores e pedras) e checklist inicial (*Primeiros Passos*)
 - Player de música com 10 faixas, modos de reprodução, normalização de volume e painel de sons
 - Sons ambientes e efeitos sonoros com controle anti-empilhamento
 - Menu principal, pausa, controles, créditos e configurações de música/sons

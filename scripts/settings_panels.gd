@@ -161,12 +161,12 @@ static func add_music_mode_section(parent_vbox: VBoxContainer, owner_panel: Pane
 	var styles := _make_button_styles()
 
 	var mode_hdr := Label.new()
-	mode_hdr.text = "Modo da Musica:"
+	mode_hdr.text = "Modo da Música:"
 	mode_hdr.add_theme_font_size_override("font_size", 7)
 	mode_hdr.add_theme_color_override("font_color", Color(0.92, 0.88, 0.82, 1.0))
 	parent_vbox.add_child(mode_hdr)
 
-	var mode_btn := make_button("Ordem Padrao", func() -> void:
+	var mode_btn := make_button("Ordem Padrão", func() -> void:
 		AudioManager.cycle_music_mode()
 	, width, 17.0, 8)
 	parent_vbox.add_child(mode_btn)
@@ -222,7 +222,7 @@ static func create_sound_panel(on_back: Callable) -> PanelContainer:
 	panel.add_child(outer_vbox)
 
 	var title := Label.new()
-	title.text = "Musica e Sons"
+	title.text = "Música e Sons"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
@@ -334,15 +334,15 @@ static func create_controls_panel(on_back: Callable) -> PanelContainer:
 	var entries := [
 		["WASD / Setas", "Mover personagem"],
 		["Ctrl (segurar)", "Correr (gasta stamina)"],
-		["Espaco", "Pular / subir em pedras"],
+		["Espaço", "Pular / subir em pedras"],
 		["C / Shift", "Agachar"],
 		["X", "Sentar (recupera stamina)"],
-		["Clique Esq. / F", "Usar ferramenta / ler placa"],
+		["Clique Esq. / F", "Usar ferramenta / ler carta"],
 		["1 - 6 / Scroll", "Trocar slot da hotbar"],
-		["Ctrl + Scroll", "Zoom in / out na camera"],
-		["E / Tab", "Abrir / fechar inventario"],
-		["Arrastar / Clicar", "Mover itens no inventario"],
-		["N / F8", "Menu rapido de musica"],
+		["Ctrl + Scroll", "Zoom da câmera"],
+		["E / Tab", "Abrir / fechar inventário"],
+		["Arrastar / Clicar", "Mover itens no inventário"],
+		["N / F8", "Menu rápido de música"],
 		["Esc", "Pausa / voltar"],
 	]
 
@@ -379,7 +379,7 @@ static func create_credits_panel(on_back: Callable) -> PanelContainer:
 	panel.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "Creditos"
+	title.text = "Créditos"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
@@ -398,9 +398,9 @@ static func create_credits_panel(on_back: Callable) -> PanelContainer:
 	scroll.add_child(list_vbox)
 
 	var credit_sections := [
-		["Criacao e Direcao", "Arthur Furtado"],
+		["Criação e Direção", "Arthur Furtado"],
 		["Engine", "Godot Engine 4.8 (GL Compatibility)"],
-		["Arte e Audio", "Sprites em pixel art e trilhas/efeitos sintetizados criados para o projeto."],
+		["Arte e Áudio", "Sprites em pixel art e trilhas/efeitos sintetizados criados para o projeto."],
 		["IAs Contribuidoras", "Gemini (Google)\nNico / Muse (Meta)\nAntigravity (Google DeepMind)"],
 	]
 

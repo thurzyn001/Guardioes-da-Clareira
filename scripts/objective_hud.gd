@@ -93,7 +93,7 @@ func _build_visuals() -> void:
 	vbox.add_child(_step_lore_lbl)
 
 	_complete_lbl = Label.new()
-	_complete_lbl.text = "Clareira explorada! Guarde recursos para o norte."
+	_complete_lbl.text = "Cartas reunidas! Guarde recursos para levar luz ao norte."
 	_complete_lbl.custom_minimum_size = Vector2(156, 0)
 	_complete_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_complete_lbl.visible = false
@@ -111,7 +111,6 @@ func _make_row_label() -> Label:
 
 
 func refresh() -> void:
-	var gate_read := false
 	var total_signs := 0
 	var read_signs := 0
 
@@ -123,16 +122,15 @@ func refresh() -> void:
 				total_signs += 1
 				if sign_node.has_been_read:
 					read_signs += 1
-					if sign_node.sign_id == "north_gate":
-						gate_read = true
 
+	var first_letter_done := read_signs >= 1
 	var wood_cnt := Inventory.get_item_count("wood")
 	var stone_cnt := Inventory.get_item_count("stone")
 	var gathered_done := wood_cnt >= GOAL_WOOD and stone_cnt >= GOAL_STONE
 	var signs_target := maxi(1, total_signs)
 	var lore_done := total_signs > 0 and read_signs >= signs_target
 
-	_apply_step_label(_step_gate_lbl, gate_read, "Ler a placa do portao ao norte")
+	_apply_step_label(_step_gate_lbl, first_letter_done, "Encontrar e ler uma carta deixada")
 	_apply_step_label(
 		_step_gather_lbl,
 		gathered_done,
@@ -141,10 +139,10 @@ func refresh() -> void:
 	_apply_step_label(
 		_step_lore_lbl,
 		lore_done,
-		"Descobrir relatos da clareira (%d/%d)" % [read_signs, signs_target]
+		"Reunir todas as cartas da clareira (%d/%d)" % [read_signs, signs_target]
 	)
 
-	var all_done := gate_read and gathered_done and lore_done
+	var all_done := first_letter_done and gathered_done and lore_done
 	_complete_lbl.visible = all_done
 	reset_size()
 

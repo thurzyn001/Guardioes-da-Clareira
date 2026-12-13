@@ -4,6 +4,7 @@ extends Node2D
 const TREE_SCENE := preload("res://scenes/tree.tscn")
 const ROCK_SCENE := preload("res://scenes/rock.tscn")
 const GRASS_TUFT_SCENE := preload("res://scenes/grass_tuft.tscn")
+const LetterSpawnerScript := preload("res://scripts/lore_letter_spawner.gd")
 
 @export var target_trees: int = 24
 @export var target_rocks: int = 18
@@ -12,13 +13,19 @@ const GRASS_TUFT_SCENE := preload("res://scenes/grass_tuft.tscn")
 @export var min_spacing: float = 34.0
 @export var grass_min_spacing: float = 56.0
 @export var player_safe_radius: float = 48.0
+@export var letter_seed: int = 0
 
 var _rng := RandomNumberGenerator.new()
+var letter_spawner: Node = null
 
 
 func _ready() -> void:
 	_rng.seed = 20261211
 	_spawn_initial_resources()
+	letter_spawner = LetterSpawnerScript.new()
+	letter_spawner.fixed_seed = letter_seed
+	add_child(letter_spawner)
+	letter_spawner.spawn_letters(self)
 
 
 func _spawn_initial_resources() -> void:

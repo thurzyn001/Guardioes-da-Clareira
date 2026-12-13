@@ -33,6 +33,7 @@ func _run_all() -> void:
 	_test_player_components()
 	await _test_player_action_regression()
 	await _test_main_menu_and_resolutions()
+	await _test_future_letter_anchor_extensibility()
 	await _test_full_e2e_gameplay_flow()
 
 	print("Total checks: %d | Failures: %d" % [_checks_run, _failures.size()])
@@ -46,7 +47,7 @@ func _run_all() -> void:
 
 
 func _test_inventory_and_stacking() -> void:
-	print("[1/5] Testing Inventory & Stacking...")
+	print("[1/6] Testing Inventory & Stacking...")
 	_inv.reset_to_default()
 	_assert_eq(_inv.HOTBAR_SIZE, 6, "Hotbar size should be 6")
 	_assert_eq(_inv.TOTAL_SLOTS, 18, "Total inventory slots should be 18")
@@ -99,7 +100,7 @@ func _test_inventory_and_stacking() -> void:
 
 
 func _test_player_components() -> void:
-	print("[2/5] Testing Player Components...")
+	print("[2/6] Testing Player Components...")
 	var stamina_script: GDScript = load("res://scripts/player_stamina.gd")
 	var movement_script: GDScript = load("res://scripts/player_movement.gd")
 
@@ -123,13 +124,12 @@ func _test_player_components() -> void:
 	stam.update(1.2, false, true, true, cfg)
 	_assert_true(stam.current >= 30.0 and not stam.is_exhausted, "Sitting regen recovers out of exhaustion above 30")
 
-	# Movement invariants (rock collision/mount soft-lock fix)
 	_assert_eq(movement_script.ROCK_PASS_HEIGHT, movement_script.ROCK_TOP_HEIGHT - 2.0, "ROCK_PASS_HEIGHT matches mount height")
 	_assert_true(movement_script.ROCK_MOUNT_RADIUS >= 12.0, "ROCK_MOUNT_RADIUS >= player(5) + rock(7) radii")
 
 
 func _test_player_action_regression() -> void:
-	print("[3/5] Testing Player Action Soft-Lock & State Regressions...")
+	print("[3/6] Testing Player Action Soft-Lock & State Regressions...")
 	var anim_script: GDScript = load("res://scripts/player_animator.gd")
 	_inv.reset_to_default()
 	var player_scene: PackedScene = load("res://scenes/player.tscn")
@@ -168,7 +168,7 @@ func _test_player_action_regression() -> void:
 
 
 func _test_main_menu_and_resolutions() -> void:
-	print("[4/5] Testing Main Menu & Multi-Resolution Layout...")
+	print("[4/6] Testing Main Menu & Multi-Resolution Layout...")
 	var menu_scene: PackedScene = load("res://scenes/main_menu.tscn")
 	var menu := menu_scene.instantiate()
 	root.add_child(menu)
@@ -211,8 +211,47 @@ func _test_main_menu_and_resolutions() -> void:
 	await process_frame
 
 
+func _test_future_letter_anchor_extensibility() -> void:
+	print("[5/6] Testing Extensible LoreLetterSpawner (Future Locations & Resources)...")
+	var spawner_script: GDScript = load("res://scripts/lore_letter_spawner.gd")
+	var mock_world := Node2D.new()
+	root.add_child(mock_world)
+
+	var provider := _MockFutureProvider.new()
+	provider.add_to_group("lore_anchor_providers")
+	mock_world.add_child(provider)
+
+	var crystal := _MockFutureCrystal.new()
+	crystal.position = Vector2(-120.0, 110.0)
+	crystal.add_to_group("lore_anchor_hosts")
+	mock_world.add_child(crystal)
+
+	var spawner: Node = spawner_script.new()
+	spawner.fixed_seed = 42
+	mock_world.add_child(spawner)
+
+	var spawned: Array = spawner.spawn_letters(mock_world)
+	_assert_eq(spawned.size(), 4, "Spawner places all 4 letters in mock world")
+
+	var found_kinds: Dictionary = {}
+	for l in spawned:
+		found_kinds[String(l.get("anchor_kind"))] = l
+	_assert_true(found_kinds.has("ruined_altar"), "Spawner discovers future location anchor kind 'ruined_altar'")
+	_assert_true(found_kinds.has("crystal_vein"), "Spawner discovers future resource host kind 'crystal_vein'")
+	if found_kinds.has("ruined_altar"):
+		_assert_eq(found_kinds["ruined_altar"].get("place_hint"), "Encontrada em um altar antigo", "Future location custom place_hint preserved")
+	if found_kinds.has("crystal_vein"):
+		var c_letter: Node2D = found_kinds["crystal_vein"]
+		crystal.queue_free()
+		await process_frame
+		_assert_true(is_instance_valid(c_letter) and c_letter.get("anchor_kind") == "ground", "Letter detaches safely to ground when future host leaves tree")
+
+	mock_world.queue_free()
+	await process_frame
+
+
 func _test_full_e2e_gameplay_flow() -> void:
-	print("[5/5] Testing Full End-to-End Flow (Main -> Harvest -> Pickup -> Lore -> UI -> Pause)...")
+	print("[6/6] Testing Full End-to-End Flow (Main -> Harvest -> Pickup -> Poems/Letters -> UI -> Pause)...")
 	_inv.reset_to_default()
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	var pickup_scene: PackedScene = load("res://scenes/pickup.tscn")
@@ -226,7 +265,17 @@ func _test_full_e2e_gameplay_flow() -> void:
 	_assert_true(player != null, "Player spawned in main scene")
 
 	var signs := get_nodes_in_group("lore_signs")
-	_assert_eq(signs.size(), 4, "All 4 lore signs spawned in the clearing")
+	_assert_eq(signs.size(), 4, "All 4 lore letters spawned randomly across the clearing")
+
+	var kinds_seen: Array[String] = []
+	for s in signs:
+		var k := String(s.get("anchor_kind"))
+		if not kinds_seen.has(k):
+			kinds_seen.append(k)
+		var lines := String(s.get("lore_text")).split("\n")
+		_assert_true(lines.size() >= 8, "Letter %s is a 2-stanza poem (%d lines)" % [str(s.get("sign_id")), lines.size()])
+		_assert_true(not String(s.get("place_hint")).is_empty(), "Letter %s has discovery place_hint" % str(s.get("sign_id")))
+	_assert_true(kinds_seen.size() == 4, "All 4 letters spawned across 4 distinct surfaces (ground/wall/tree/rock), got %s" % str(kinds_seen))
 
 	var trees := get_nodes_in_group("trees")
 	var rocks := get_nodes_in_group("rocks")
@@ -238,8 +287,19 @@ func _test_full_e2e_gameplay_flow() -> void:
 		_assert_true(not (absf(pos.x) < 42.0 and pos.y < -310.0), "Tree outside northern gate trail")
 		_assert_true(pos.distance_to(player.global_position) >= 44.0, "Tree outside player spawn safe radius")
 
-	# Harvest a tree with stone_axe and collect dropped wood
+	# Pick a tree NOT holding a letter to test normal wood harvest
+	var letter_hosts: Array = []
+	for s in signs:
+		var h: Variant = s.get("_host_node")
+		if h != null:
+			letter_hosts.append(h)
+
 	var target_tree: Node2D = trees[0] as Node2D
+	for t in trees:
+		if not letter_hosts.has(t):
+			target_tree = t as Node2D
+			break
+
 	_inv.select_hotbar_slot(2) # stone_axe
 	var wood_before: int = _inv.get_item_count("wood")
 	target_tree.take_hit(_inv.get_equipped_item(), player.global_position)
@@ -255,8 +315,28 @@ func _test_full_e2e_gameplay_flow() -> void:
 	await physics_frame
 	_assert_true(_inv.get_item_count("wood") > wood_before, "Wood pickups collected into Inventory")
 
+	# Test chopping a tree that IS holding a letter -> letter drops safely to ground!
+	var hosted_tree_letter: Node2D = null
+	var hosted_tree: Node2D = null
+	for s in signs:
+		if s.get("anchor_kind") == "tree":
+			hosted_tree_letter = s as Node2D
+			hosted_tree = s.get("_host_node") as Node2D
+			break
+	if hosted_tree_letter and hosted_tree:
+		hosted_tree.take_hit(_inv.get_equipped_item(), player.global_position)
+		hosted_tree.take_hit(_inv.get_equipped_item(), player.global_position)
+		await process_frame
+		await physics_frame
+		_assert_true(is_instance_valid(hosted_tree_letter), "Letter survives chopping its host tree")
+		_assert_eq(hosted_tree_letter.get("anchor_kind"), "ground", "Letter falls to ground after host tree breaks")
+
 	# Harvest a rock with stone_pickaxe and collect dropped stone
 	var target_rock: Node2D = rocks[0] as Node2D
+	for r in rocks:
+		if not letter_hosts.has(r):
+			target_rock = r as Node2D
+			break
 	_inv.select_hotbar_slot(1) # stone_pickaxe
 	var stone_before: int = _inv.get_item_count("stone")
 	target_rock.take_hit(_inv.get_equipped_item(), player.global_position)
@@ -272,7 +352,7 @@ func _test_full_e2e_gameplay_flow() -> void:
 	await physics_frame
 	_assert_true(_inv.get_item_count("stone") > stone_before, "Stone pickups collected into Inventory")
 
-	# Test partial stack pickup safety (no item duplication) and full-inventory behavior
+	# Test partial stack pickup safety and full-inventory behavior
 	_inv.reset_to_default()
 	for idx in range(3, _inv.TOTAL_SLOTS - 1):
 		_inv.slots[idx] = {"item_id": "wood", "count": 99}
@@ -292,23 +372,18 @@ func _test_full_e2e_gameplay_flow() -> void:
 	p_node.queue_free()
 	_inv.reset_to_default()
 
-	# Read all 4 signs + gather >=6 wood & stone and verify ObjectiveHud completion
-	var north_sign: Node2D = null
+	# Read all 4 letters + gather >=6 wood & stone and verify ObjectiveHud completion
 	for s in signs:
-		if s.get("sign_id") == "north_gate":
-			north_sign = s as Node2D
 		s.open_poem()
 		_assert_true(bool(s.get("has_been_read")) and bool(player.is_reading_sign), "Opening LoreSign %s updates read state" % str(s.get("sign_id")))
 		s.close_poem()
 		_assert_true(not bool(player.is_reading_sign), "Closing LoreSign clears player.is_reading_sign")
-	_assert_true(north_sign != null, "North gate lore sign found")
 	_inv.add_item("wood", 6)
 	_inv.add_item("stone", 6)
 
-	# Verify InventoryUI, ObjectiveHud, DevMusicPanel Esc close, and PauseMenuController
 	var inv_ui := get_first_node_in_group("inventory_ui")
 	_assert_true(inv_ui != null, "InventoryUI in group")
-	_assert_true(inv_ui._objective_hud._complete_lbl.visible, "ObjectiveHud marks completion when all 4 signs + 6 wood + 6 stone done")
+	_assert_true(inv_ui._objective_hud._complete_lbl.visible, "ObjectiveHud marks completion when all 4 letters + 6 wood + 6 stone done")
 	_inv.toggle_inventory(1)
 	_assert_true(_inv.is_inventory_open, "Inventory toggles open")
 	_inv.toggle_inventory(0)
@@ -334,3 +409,25 @@ func _test_full_e2e_gameplay_flow() -> void:
 	world.queue_free()
 	await process_frame
 	await process_frame
+
+
+class _MockFutureProvider extends Node2D:
+	func get_lore_anchor_spots() -> Array[Dictionary]:
+		return [{
+			"kind": "ruined_altar",
+			"world_pos": Vector2(180.0, -140.0),
+			"visual_offset": Vector2(0.0, -6.0),
+			"z_offset": 1,
+			"place_hint": "Encontrada em um altar antigo",
+		}]
+
+
+class _MockFutureCrystal extends Node2D:
+	func get_lore_anchor_descriptor() -> Dictionary:
+		return {
+			"kind": "crystal_vein",
+			"host": self,
+			"world_pos": global_position,
+			"visual_offset": Vector2(0.0, -8.0),
+			"z_offset": 1,
+		}

@@ -391,15 +391,16 @@ func _check_sprint_bonk(pre_slide_vel: Vector2, input_dir: Vector2) -> bool:
 	for i in range(get_slide_collision_count()):
 		var col := get_slide_collision(i)
 		var collider := col.get_collider()
-		if collider is Harvestable:
+		# Bonk em qualquer elemento colidível ao bater de frente durante o sprint
+		if collider is Node2D and collider != self:
 			var normal := col.get_normal()
 			if input_dir.normalized().dot(-normal) > 0.55:
-				_trigger_bonk(normal, input_dir.normalized(), collider as Harvestable)
+				_trigger_bonk(normal, input_dir.normalized(), collider as Node)
 				return true
 	return false
 
 
-func _trigger_bonk(push_normal: Vector2, impact_dir: Vector2, hit_node: Harvestable) -> void:
+func _trigger_bonk(push_normal: Vector2, impact_dir: Vector2, hit_node: Node) -> void:
 	_special_state = SpecialState.BONK_FALL
 	_special_timer = 0.72
 	_bonk_cooldown = 1.05
@@ -420,12 +421,13 @@ func _trigger_bonk(push_normal: Vector2, impact_dir: Vector2, hit_node: Harvesta
 	_trigger_camera_shake(2.8, 0.22)
 	AudioManager.play_sfx("bonk", 0.06, 3.0)
 	if hit_node and is_instance_valid(hit_node):
-		if hit_node.resource_kind == "tree":
-			hit_node.rustle_leaves(6)
-		else:
-			hit_node.hit_particles.restart()
-			hit_node.hit_particles.emitting = true
-			hit_node._play_immune_clink(global_position)
+		if hit_node is Harvestable:
+			if hit_node.resource_kind == "tree":
+				hit_node.rustle_leaves(6)
+			else:
+				hit_node.hit_particles.restart()
+				hit_node.hit_particles.emitting = true
+				hit_node._play_immune_clink(global_position)
 	_play_state_anim("bonk")
 
 

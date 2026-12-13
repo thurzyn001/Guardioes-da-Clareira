@@ -125,9 +125,17 @@ func _build_mossy_walls_and_lights() -> void:
 
 	_add_wall_collider(wall_body, Vector2((-BORDER_HALF_X - GATE_HALF_GAP) * 0.5, WALL_Y - 2.0), Vector2(BORDER_HALF_X - GATE_HALF_GAP, 14.0))
 	_add_wall_collider(wall_body, Vector2((BORDER_HALF_X + GATE_HALF_GAP) * 0.5, WALL_Y - 2.0), Vector2(BORDER_HALF_X - GATE_HALF_GAP, 14.0))
-	# Fecha o gap (portão) do muro para o jogador não atravessar atrás dele
-	_add_wall_collider(wall_body, Vector2(0.0, WALL_Y - 2.0), Vector2(GATE_HALF_GAP * 2.0, 14.0))
-	_add_wall_collider(wall_body, Vector2(0.0, -486.0), Vector2(68.0, 14.0))
+	# Mantém o portão do muro aberto (entrada para a floresta profunda) sem fechar
+	# toda a entrada. O buraco na lateral que deixava o jogador entrar e andar
+	# livremente atrás do muro é tampado por colisores logo atrás do muro nas
+	# laterais do portão; o centro (o portão) fica livre para entrar.
+	# Tampas atrás do muro nas laterais do portão: bloqueiam completamente
+	# as laterais atrás do muro, formando um canal estreito pelo caminho de
+	# terra. Começam logo atrás do muro (sem vão entre muro e tampa) para o
+	# player não escorregar para os lados atrás dele. O player só pode seguir
+	# pelo caminho até onde o aviso de luz dispara.
+	_add_wall_collider(wall_body, Vector2(-396.0, WALL_Y - 22.0), Vector2(744.0, 44.0))  # tampa esquerda: x -768 a -24, y -454 a -498
+	_add_wall_collider(wall_body, Vector2(396.0, WALL_Y - 22.0), Vector2(744.0, 44.0))    # tampa direita: x 24 a 768, y -454 a -498
 
 	# Tile mossy wall all the way past the horizontal camera limits
 	var x_left := -GATE_HALF_GAP - 16.0

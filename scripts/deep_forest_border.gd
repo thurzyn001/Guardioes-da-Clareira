@@ -125,6 +125,8 @@ func _build_mossy_walls_and_lights() -> void:
 
 	_add_wall_collider(wall_body, Vector2((-BORDER_HALF_X - GATE_HALF_GAP) * 0.5, WALL_Y - 2.0), Vector2(BORDER_HALF_X - GATE_HALF_GAP, 14.0))
 	_add_wall_collider(wall_body, Vector2((BORDER_HALF_X + GATE_HALF_GAP) * 0.5, WALL_Y - 2.0), Vector2(BORDER_HALF_X - GATE_HALF_GAP, 14.0))
+	# Fecha o gap (portão) do muro para o jogador não atravessar atrás dele
+	_add_wall_collider(wall_body, Vector2(0.0, WALL_Y - 2.0), Vector2(GATE_HALF_GAP * 2.0, 14.0))
 	_add_wall_collider(wall_body, Vector2(0.0, -486.0), Vector2(68.0, 14.0))
 
 	# Tile mossy wall all the way past the horizontal camera limits

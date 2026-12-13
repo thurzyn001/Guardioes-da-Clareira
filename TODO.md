@@ -28,7 +28,7 @@ Prioridades:
   - [ ] Sentar, dormir e acordar
   - [ ] Fidgets e estados especiais
 - [ ] Revisar colisão do jogador com árvores, pedras e limites do mundo
-- [ ] Corrigir buraco no caminho da floresta que permite entrar atrás do muro de pedra (colisão faltando ou falha na WorldBounds)
+- [x] Corrigir buraco no caminho da floresta que permite entrar atrás do muro de pedra (colisão faltando ou falha na WorldBounds) — commit 2a77f61 (TODO) + correção real: gap do muro fechado + WorldBounds estendido
 - [ ] Revisar respawn de árvores e pedras para não nascer em lugar inválido
 - [ ] Conferir se drops sempre podem ser coletados e empilhados
 - [ ] Testar inventário cheio, troca de slots e arrastar itens

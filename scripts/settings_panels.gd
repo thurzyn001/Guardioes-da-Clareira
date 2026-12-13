@@ -1,6 +1,6 @@
 class_name SettingsPanels
 extends RefCounted
-## Shared UI builders for vertical scrollable "Musica e Sons" menu and Controls panel.
+## Shared UI builders for vertical scrollable "Musica e Sons" menu, Controls, and Credits panels.
 
 const SPEAKER_MUTE := preload("res://assets/sprites/ui/speaker_mute.png")
 const SPEAKER_LOW := preload("res://assets/sprites/ui/speaker_low.png")
@@ -69,6 +69,26 @@ static func get_speaker_icon(vol: float, muted: bool) -> Texture2D:
 	return SPEAKER_HIGH
 
 
+static func focus_first_button(container: Node) -> void:
+	if container == null:
+		return
+	var first_btn := _find_first_focusable_button(container)
+	if first_btn:
+		first_btn.grab_focus()
+
+
+static func _find_first_focusable_button(node: Node) -> Button:
+	for child in node.get_children():
+		if child is Button:
+			var btn := child as Button
+			if btn.visible and not btn.disabled and btn.focus_mode != Control.FOCUS_NONE:
+				return btn
+		var nested := _find_first_focusable_button(child)
+		if nested:
+			return nested
+	return null
+
+
 static func _add_channel_control(parent: VBoxContainer, channel_id: String, preview_sfx: String = "") -> Callable:
 	var styles := _make_button_styles()
 
@@ -88,9 +108,9 @@ static func _add_channel_control(parent: VBoxContainer, channel_id: String, prev
 
 	var mute_btn := Button.new()
 	mute_btn.custom_minimum_size = Vector2(18, 16)
-	mute_btn.focus_mode = Control.FOCUS_NONE
 	mute_btn.add_theme_stylebox_override("normal", styles["normal"])
 	mute_btn.add_theme_stylebox_override("hover", styles["hover"])
+	mute_btn.add_theme_stylebox_override("focus", styles["hover"])
 	mute_btn.add_theme_stylebox_override("pressed", styles["hover"])
 	mute_btn.pressed.connect(func() -> void:
 		AudioManager.toggle_channel_muted(channel_id)
@@ -149,7 +169,6 @@ static func add_music_mode_section(parent_vbox: VBoxContainer, owner_panel: Pane
 	var mode_btn := make_button("Ordem Padrao", func() -> void:
 		AudioManager.cycle_music_mode()
 	, width, 17.0, 8)
-	mode_btn.focus_mode = Control.FOCUS_NONE
 	parent_vbox.add_child(mode_btn)
 
 	var select_box := make_panel(Color(0.14, 0.10, 0.13, 0.95), Color(0.60, 0.47, 0.44, 1.0))
@@ -161,6 +180,7 @@ static func add_music_mode_section(parent_vbox: VBoxContainer, owner_panel: Pane
 
 	var select_scroll := ScrollContainer.new()
 	select_scroll.custom_minimum_size = Vector2(width - 8.0, 76.0)
+	select_scroll.follow_focus = true
 	select_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	select_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	select_box.add_child(select_scroll)
@@ -175,7 +195,6 @@ static func add_music_mode_section(parent_vbox: VBoxContainer, owner_panel: Pane
 			AudioManager.play_track(i)
 		, width - 16.0, 14.0, 7)
 		track_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		track_btn.focus_mode = Control.FOCUS_NONE
 		select_list.add_child(track_btn)
 		track_buttons.append(track_btn)
 
@@ -211,6 +230,7 @@ static func create_sound_panel(on_back: Callable) -> PanelContainer:
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(212, 162)
+	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	outer_vbox.add_child(scroll)
@@ -288,16 +308,28 @@ static func create_sound_panel(on_back: Callable) -> PanelContainer:
 static func create_controls_panel(on_back: Callable) -> PanelContainer:
 	var panel := make_panel()
 	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(225, 0)
-	vbox.add_theme_constant_override("separation", 4)
+	vbox.custom_minimum_size = Vector2(228, 0)
+	vbox.add_theme_constant_override("separation", 5)
 	panel.add_child(vbox)
 
 	var title := Label.new()
 	title.text = "Controles"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
 	vbox.add_child(title)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(228, 158)
+	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	vbox.add_child(scroll)
+
+	var list_vbox := VBoxContainer.new()
+	list_vbox.custom_minimum_size = Vector2(216, 0)
+	list_vbox.add_theme_constant_override("separation", 4)
+	scroll.add_child(list_vbox)
 
 	var entries := [
 		["WASD / Setas", "Mover personagem"],
@@ -305,7 +337,7 @@ static func create_controls_panel(on_back: Callable) -> PanelContainer:
 		["Espaco", "Pular / subir em pedras"],
 		["C / Shift", "Agachar"],
 		["X", "Sentar (recupera stamina)"],
-		["Clique Esq. / F", "Usar ferramenta"],
+		["Clique Esq. / F", "Usar ferramenta / ler placa"],
 		["1 - 6 / Scroll", "Trocar slot da hotbar"],
 		["Ctrl + Scroll", "Zoom in / out na camera"],
 		["E / Tab", "Abrir / fechar inventario"],
@@ -317,11 +349,11 @@ static func create_controls_panel(on_back: Callable) -> PanelContainer:
 	for pair in entries:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		vbox.add_child(row)
+		list_vbox.add_child(row)
 
 		var key_lbl := Label.new()
 		key_lbl.text = pair[0]
-		key_lbl.custom_minimum_size = Vector2(96, 0)
+		key_lbl.custom_minimum_size = Vector2(92, 0)
 		key_lbl.add_theme_font_size_override("font_size", 8)
 		key_lbl.add_theme_color_override("font_color", Color(1.0, 0.87, 0.50, 1.0))
 		row.add_child(key_lbl)
@@ -333,11 +365,65 @@ static func create_controls_panel(on_back: Callable) -> PanelContainer:
 		desc_lbl.add_theme_color_override("font_color", Color(0.95, 0.93, 0.90, 1.0))
 		row.add_child(desc_lbl)
 
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 2)
-	vbox.add_child(spacer)
+	var back_center := CenterContainer.new()
+	vbox.add_child(back_center)
+	back_center.add_child(make_button("Voltar", on_back, 120.0, 18.0, 9))
+	return panel
+
+
+static func create_credits_panel(on_back: Callable) -> PanelContainer:
+	var panel := make_panel()
+	var vbox := VBoxContainer.new()
+	vbox.custom_minimum_size = Vector2(216, 0)
+	vbox.add_theme_constant_override("separation", 6)
+	panel.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "Creditos"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 11)
+	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
+	vbox.add_child(title)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(216, 148)
+	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	vbox.add_child(scroll)
+
+	var list_vbox := VBoxContainer.new()
+	list_vbox.custom_minimum_size = Vector2(204, 0)
+	list_vbox.add_theme_constant_override("separation", 5)
+	scroll.add_child(list_vbox)
+
+	var credit_sections := [
+		["Criacao e Direcao", "Arthur Furtado"],
+		["Engine", "Godot Engine 4.8 (GL Compatibility)"],
+		["Arte e Audio", "Sprites em pixel art e trilhas/efeitos sintetizados criados para o projeto."],
+		["IAs Contribuidoras", "Gemini (Google)\nNico / Muse (Meta)\nAntigravity (Google DeepMind)"],
+	]
+
+	for section in credit_sections:
+		var sec_box := VBoxContainer.new()
+		sec_box.add_theme_constant_override("separation", 1)
+		list_vbox.add_child(sec_box)
+
+		var hdr := Label.new()
+		hdr.text = section[0]
+		hdr.add_theme_font_size_override("font_size", 8)
+		hdr.add_theme_color_override("font_color", Color(1.0, 0.87, 0.50, 1.0))
+		sec_box.add_child(hdr)
+
+		var body := Label.new()
+		body.text = section[1]
+		body.custom_minimum_size = Vector2(200, 0)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_theme_font_size_override("font_size", 7)
+		body.add_theme_color_override("font_color", Color(0.95, 0.93, 0.90, 1.0))
+		sec_box.add_child(body)
 
 	var back_center := CenterContainer.new()
 	vbox.add_child(back_center)
-	back_center.add_child(make_button("Voltar", on_back, 120.0, 20.0))
+	back_center.add_child(make_button("Voltar", on_back, 120.0, 18.0, 9))
 	return panel

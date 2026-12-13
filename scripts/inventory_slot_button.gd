@@ -18,10 +18,11 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 		var preview := Control.new()
 		var tex := TextureRect.new()
 		tex.texture = data.icon
-		tex.custom_minimum_size = Vector2(20, 20)
+		tex.custom_minimum_size = Vector2(16, 16)
 		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tex.position = Vector2(-10, -10)
+		tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tex.position = Vector2(-8, -8)
 		preview.add_child(tex)
 		set_drag_preview(preview)
 

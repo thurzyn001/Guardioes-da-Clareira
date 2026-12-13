@@ -17,11 +17,12 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 - Inventário com hotbar de 6 slots e mochila, totalizando 18 slots
 - Itens coletáveis no chão e empilhamento de recursos
 - Mundo povoado por pássaros, esquilos, guaxinins, borboletas, joaninhas e minhocas
-- Floresta profunda, muro de pedra, lanternas e placas de lore
-- Player de música com 10 faixas, modos de reprodução e painel de sons
-- Sons ambientes e efeitos sonoros
-- Menu principal, pausa, controles e configurações de música/sons
-- Exportação para Windows
+- Floresta profunda, muro de pedra, lanternas, 4 placas de lore e checklist inicial (*Primeiros Passos*)
+- Player de música com 10 faixas, modos de reprodução, normalização de volume e painel de sons
+- Sons ambientes e efeitos sonoros com controle anti-empilhamento
+- Menu principal, pausa, controles, créditos e configurações de música/sons
+- Escalonamento responsivo (`expand`, mínimo `640×360`) e exportação para Windows
+- Suíte automatizada de testes headless (`tests/run_tests.gd`)
 
 ## Controles
 
@@ -64,6 +65,14 @@ godot --path .
 
 A cena inicial é `scenes/main_menu.tscn`.
 
+### Testes automatizados
+
+Para rodar a suíte headless de testes unitários, regressões e fluxo ponta a ponta:
+
+```bash
+godot --headless --audio-driver Dummy --path . --script res://tests/run_tests.gd
+```
+
 ## Build para Windows
 
 No Windows, o script `build.ps1` procura o Godot 4.8, baixa os templates de exportação se necessário, exporta o jogo e cria um atalho na Área de Trabalho:
@@ -86,7 +95,7 @@ build.ps1    Build para Windows
 abrir-godot.bat  Abre o editor do Godot com dois cliques (Windows)
 ```
 
-Para entender como os sistemas se conectam, veja [ARCHITECTURE.md](ARCHITECTURE.md). Para contribuir com ajuda de agentes de IA, veja [AGENTS.md](AGENTS.md). As tarefas e ideias atuais ficam em [TODO.md](TODO.md).
+Para entender como os sistemas se conectam, veja [ARCHITECTURE.md](ARCHITECTURE.md). A auditoria técnica de bugs, animações e assets fica em [docs/TECHNICAL_AUDIT.md](docs/TECHNICAL_AUDIT.md), e o design/roadmap de lore e mecânicas futuras em [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md). Para contribuir com ajuda de agentes de IA, veja [AGENTS.md](AGENTS.md). As tarefas e ideias atuais ficam em [TODO.md](TODO.md).
 
 ## Estado do projeto
 
@@ -100,5 +109,6 @@ Este projeto é desenvolvido com ajuda de IAs, e toda IA que contribui é credit
 
 - **Gemini** (Google) — vibecoding do protótipo inicial: gameplay, sistemas, arte, áudio e lore.
 - **Nico / Muse** (Meta) — auditoria do repositório, documentação (`README.md`, `AGENTS.md`, `ARCHITECTURE.md` e `TODO.md`) e sprites das ferramentas de pedra em pixel art 16x16.
+- **Antigravity** (Google DeepMind) — auditoria técnica, correções de bugs, modularização de `Player`/`AudioManager`/`PauseMenuController`, expansão de lore e objetivo inicial, suporte multi-resolução, tela de créditos e suíte de testes headless.
 
 Quando uma nova IA passar a contribuir, ela entra nesta lista e passa a ser creditada nos commits com um trailer `Co-authored-by:`, como descrito no [AGENTS.md](AGENTS.md).

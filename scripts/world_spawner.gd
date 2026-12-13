@@ -1,5 +1,5 @@
 extends Node2D
-## Populates and gently respawns breakable trees and rocks across the land.
+## Populates and gently respawns breakable trees, rocks, and grass tufts across clear valid positions.
 
 const TREE_SCENE := preload("res://scenes/tree.tscn")
 const ROCK_SCENE := preload("res://scenes/rock.tscn")
@@ -36,14 +36,7 @@ func _try_spawn_grass() -> void:
 			_rng.randf_range(-spawn_half_extent, spawn_half_extent),
 			_rng.randf_range(-400.0, spawn_half_extent)
 		)
-		if absf(pos.x) < 38.0 and pos.y < -315.0:
-			continue
-		var blocked := false
-		for child in get_children():
-			if child is Node2D and child.position.distance_to(pos) < grass_min_spacing:
-				blocked = true
-				break
-		if not blocked:
+		if _is_position_valid(pos, grass_min_spacing, player_safe_radius * 0.6, false):
 			var tuft := GRASS_TUFT_SCENE.instantiate()
 			tuft.position = pos
 			add_child(tuft)
@@ -51,6 +44,8 @@ func _try_spawn_grass() -> void:
 
 
 func _try_spawn(kind: String) -> void:
+	if not is_inside_tree():
+		return
 	var pos := _find_free_position()
 	if pos == Vector2.INF:
 		return
@@ -63,30 +58,59 @@ func _try_spawn(kind: String) -> void:
 
 
 func _on_resource_destroyed(_node: Harvestable, kind: String) -> void:
-	var timer := get_tree().create_timer(8.0)
+	if not is_inside_tree() or get_tree() == null:
+		return
+	var timer := get_tree().create_timer(8.0, false)
 	timer.timeout.connect(_try_spawn.bind(kind))
 
 
 func _find_free_position() -> Vector2:
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	var player_pos := player.global_position if player else Vector2(8, 8)
-
 	for _attempt in range(30):
 		var candidate := Vector2(
 			_rng.randf_range(-spawn_half_extent, spawn_half_extent),
 			_rng.randf_range(-400.0, spawn_half_extent)
 		)
-		if absf(candidate.x) < 38.0 and candidate.y < -315.0:
-			continue
-		if candidate.distance_to(player_pos) < player_safe_radius:
-			continue
-
-		var blocked := false
-		for child in get_children():
-			if child is Node2D and child.position.distance_to(candidate) < min_spacing:
-				blocked = true
-				break
-		if not blocked:
+		if _is_position_valid(candidate, min_spacing, player_safe_radius, true):
 			return candidate
-
 	return Vector2.INF
+
+
+func _is_position_valid(candidate: Vector2, spacing: float, player_radius: float, check_physics: bool) -> bool:
+	# Keep the northern stone gate dirt trail unobstructed
+	if absf(candidate.x) < 42.0 and candidate.y < -310.0:
+		return false
+
+	var tree := get_tree()
+	if tree:
+		var player := tree.get_first_node_in_group("player") as Node2D
+		var player_pos := player.global_position if player else Vector2(8.0, 8.0)
+		if candidate.distance_to(player_pos) < player_radius:
+			return false
+
+		for sign_node in tree.get_nodes_in_group("lore_signs"):
+			if sign_node is Node2D and is_instance_valid(sign_node):
+				if (sign_node as Node2D).global_position.distance_to(candidate) < 38.0:
+					return false
+
+	for child in get_children():
+		if not (child is Node2D) or not is_instance_valid(child):
+			continue
+		if not (child is Harvestable or child is GrassTuft or child.is_in_group("pickups")):
+			continue
+		if (child as Node2D).position.distance_to(candidate) < spacing:
+			return false
+
+	if check_physics and is_inside_tree() and get_world_2d() != null:
+		var space := get_world_2d().direct_space_state
+		if space:
+			var query := PhysicsShapeQueryParameters2D.new()
+			var shape := CircleShape2D.new()
+			shape.radius = 12.0
+			query.shape = shape
+			query.transform = Transform2D(0.0, to_global(candidate))
+			query.collide_with_bodies = true
+			query.collision_mask = 1 | 2 | 4 | 16 | 32
+			if not space.intersect_shape(query, 1).is_empty():
+				return false
+
+	return true

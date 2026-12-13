@@ -23,7 +23,8 @@ Instruções para agentes de IA e colaboradores que forem mexer neste projeto.
 - **Não mova ou renomeie arquivos casualmente.** Cenas, scripts e recursos se referenciam por caminhos `res://` e UIDs. Se precisar reorganizar pastas, faça pelo editor do Godot ou atualize todas as referências e teste a abertura do projeto.
 - Mantenha os arquivos `.import` e `.gd.uid` versionados junto dos assets e scripts correspondentes.
 - Não versione `.godot/`, `builds/` nem `export/`; eles já estão no `.gitignore`.
-- Ao adicionar um script novo, deixe o Godot gerar o `.uid` correspondente.
+- Ao adicionar um script novo, deixe o Godot gerar o `.uid` correspondente (`godot --headless --editor --path . --quit`).
+- Ao referenciar uma nova classe (`class_name`) em scripts carregados cedo (como autoloads ou cenas principais), use `const Alias := preload("res://scripts/...")` para não depender do cache local `.godot/global_script_class_cache.cfg` em clones novos.
 - Ao adicionar asset externo, registre a origem e a licença. Não presuma que um sprite, fonte ou som pode ser redistribuído.
 - Áudio em WAV pesa bastante neste projeto. Para músicas novas, prefira OGG Vorbis, salvo motivo específico.
 
@@ -42,7 +43,7 @@ Instruções para agentes de IA e colaboradores que forem mexer neste projeto.
 - `scripts/player.gd` é o maior script do projeto e concentra movimento, pulo, stamina, ferramentas, animações, estados especiais e câmera. Não adicione responsabilidades novas nele sem considerar extrair um componente.
 - `scripts/audio_manager.gd`, `scripts/inventory_ui.gd`, `scripts/deep_forest_border.gd` e `scripts/settings_panels.gd` também são grandes. Leia o arquivo inteiro antes de alterar comportamento.
 - Boa parte da UI é construída por código, principalmente em `settings_panels.gd`, `inventory_ui.gd`, `main_menu.gd` e `dev_music_panel.gd`. Confira os painéis no jogo depois de mexer neles.
-- Não há suíte de testes automatizados ainda. Validação manual no editor é obrigatória para gameplay, UI e animações.
+- A suíte automatizada cobre inventário, componentes do jogador, regressões e fluxo ponta a ponta em modo headless. Validação manual no editor continua recomendada para sensação visual e sonora em gameplay real.
 
 ## Como validar uma mudança
 
@@ -53,13 +54,14 @@ Instruções para agentes de IA e colaboradores que forem mexer neste projeto.
    - Áudio: trocar faixa, pausar, mudar volume, fechar e reabrir o jogo para conferir a persistência.
    - UI: abrir e fechar inventário, pausa, música/sons e controles com teclado e mouse.
    - Animação: testar em todas as direções e estados afetados, não só parado.
-4. Se tiver o executável do Godot no PATH, uma checagem rápida é:
+4. Se tiver o executável do Godot no PATH, rode a checagem rápida e a suíte de testes headless:
 
 ```bash
 godot --headless --path . --quit
+godot --headless --audio-driver Dummy --path . --script res://tests/run_tests.gd
 ```
 
-Isso ajuda a pegar erro de carregamento, mas não substitui jogar.
+Isso pega erros de carregamento, regressões de inventário/jogador e falhas de fluxo, mas não substitui jogar.
 
 ## Documentação
 
@@ -86,5 +88,6 @@ Co-authored-by: gemini-code-assist[bot] <176961590+gemini-code-assist[bot]@users
 
 - **Nico / Muse** (Meta): `meta-muse-ai <364578423+meta-muse-ai@users.noreply.github.com>`
 - **Gemini** (Google): `gemini-code-assist[bot] <176961590+gemini-code-assist[bot]@users.noreply.github.com>`
+- **Antigravity** (Google DeepMind): `antigravity-ai <antigravity-ai@users.noreply.github.com>`
 
 Se uma IA nova contribuir e ainda não estiver nesta lista nem nos créditos do `README.md`, adicione ela nos dois lugares no mesmo commit em que ela estrear. Credite apenas as IAs que realmente ajudaram naquele commit.

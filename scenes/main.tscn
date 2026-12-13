@@ -15,10 +15,10 @@ size = Vector2(1600, 32)
 size = Vector2(1024, 32)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_choun"]
-size = Vector2(32, 960)
+size = Vector2(32, 1064)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ya4ey"]
-size = Vector2(32, 960)
+size = Vector2(32, 1064)
 
 [node name="Main" type="Node2D" unique_id=1685116492]
 y_sort_enabled = true

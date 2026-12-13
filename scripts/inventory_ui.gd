@@ -1,9 +1,10 @@
 extends CanvasLayer
-## Cozy HUD with bottom hotbar, E-toggled inventory panel, and Esc pause menu with Sounds & Controls.
+## Cozy HUD with bottom hotbar, E-toggled inventory panel, Primeiros Passos tracker, and Pause controller.
 
 const SLOT_SIZE := Vector2(24, 24)
 const INV_CONTENT_WIDTH := 162.0
-const MAIN_MENU_SCENE := "res://scenes/main_menu.tscn"
+const PauseCtrl := preload("res://scripts/pause_menu_controller.gd")
+const ObjHud := preload("res://scripts/objective_hud.gd")
 
 var _hotbar_buttons: Array[InventorySlotButton] = []
 var _inv_buttons: Array[InventorySlotButton] = []
@@ -12,9 +13,8 @@ var _move_source_index: int = -1
 var _hotbar_box: HBoxContainer
 var _equipped_label: Label
 var _inventory_panel: PanelContainer
-var _pause_panel: PanelContainer
-var _sound_panel: PanelContainer
-var _controls_panel: PanelContainer
+var _pause_controller: PauseCtrl
+var _objective_hud: ObjHud
 var _dev_music_panel: DevMusicPanel
 var _inv_grid: GridContainer
 var _detail_name: Label
@@ -26,6 +26,7 @@ var _style_move: StyleBoxFlat
 
 
 func _ready() -> void:
+	add_to_group("inventory_ui")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_create_styles()
 	_build_ui()
@@ -36,7 +37,19 @@ func _ready() -> void:
 
 	_refresh_all()
 	_on_inventory_toggled(Inventory.is_inventory_open)
-	_hide_all_pause_panels()
+
+
+func _exit_tree() -> void:
+	if Inventory.inventory_changed.is_connected(_refresh_all):
+		Inventory.inventory_changed.disconnect(_refresh_all)
+	if Inventory.selected_slot_changed.is_connected(_on_selected_changed):
+		Inventory.selected_slot_changed.disconnect(_on_selected_changed)
+	if Inventory.inventory_toggled.is_connected(_on_inventory_toggled):
+		Inventory.inventory_toggled.disconnect(_on_inventory_toggled)
+
+
+func is_cursor_ui_open() -> bool:
+	return Inventory.is_inventory_open or get_tree().paused or (_dev_music_panel != null and _dev_music_panel.visible)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -51,21 +64,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				Inventory.toggle_inventory(0)
 				AudioManager.play_sfx("inv_open", 0.05, -4.0)
-		elif _sound_panel.visible or _controls_panel.visible:
-			_show_pause_subpanel(_pause_panel)
+		elif _dev_music_panel.visible and not get_tree().paused:
+			_dev_music_panel.close_panel()
+			AudioManager.play_sfx("inv_open", 0.05, -4.0)
 		else:
-			_toggle_pause()
+			_pause_controller.handle_cancel()
 		get_viewport().set_input_as_handled()
 		return
 
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_N or event.physical_keycode == KEY_F8:
-			if get_tree().paused:
-				return
-			_dev_music_panel.toggle_panel()
-			AudioManager.play_sfx("inv_open", 0.05, -4.0)
-			get_viewport().set_input_as_handled()
+	if event.is_action_pressed("music_panel"):
+		if get_tree().paused or Inventory.is_inventory_open:
 			return
+		_dev_music_panel.toggle_panel()
+		AudioManager.play_sfx("inv_open", 0.05, -4.0)
+		get_viewport().set_input_as_handled()
+		return
 
 	if get_tree().paused:
 		return
@@ -199,38 +212,12 @@ func _build_ui() -> void:
 	_detail_desc.add_theme_color_override("font_color", Color(0.92, 0.89, 0.86, 1.0))
 	inv_vbox.add_child(_detail_desc)
 
-	# Pause / Sounds / Controls overlay (Esc)
-	var pause_center := CenterContainer.new()
-	pause_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pause_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(pause_center)
+	_objective_hud = ObjHud.new()
+	root.add_child(_objective_hud)
 
-	_pause_panel = SettingsPanels.make_panel()
-	pause_center.add_child(_pause_panel)
-
-	var pause_vbox := VBoxContainer.new()
-	pause_vbox.custom_minimum_size = Vector2(150, 0)
-	pause_vbox.add_theme_constant_override("separation", 5)
-	_pause_panel.add_child(pause_vbox)
-
-	var pause_title := Label.new()
-	pause_title.text = "Pausa"
-	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pause_title.add_theme_font_size_override("font_size", 11)
-	pause_title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.78, 1.0))
-	pause_vbox.add_child(pause_title)
-
-	pause_vbox.add_child(SettingsPanels.make_button("Continuar", _toggle_pause, 140.0, 20.0))
-	pause_vbox.add_child(SettingsPanels.make_button("Musica e Sons", func() -> void: _show_pause_subpanel(_sound_panel), 140.0, 20.0))
-	pause_vbox.add_child(SettingsPanels.make_button("Controles", func() -> void: _show_pause_subpanel(_controls_panel), 140.0, 20.0))
-	pause_vbox.add_child(SettingsPanels.make_button("Menu Principal", _go_to_main_menu, 140.0, 20.0))
-	pause_vbox.add_child(SettingsPanels.make_button("Sair do Jogo", _quit_game, 140.0, 20.0))
-
-	_sound_panel = SettingsPanels.create_sound_panel(func() -> void: _show_pause_subpanel(_pause_panel))
-	pause_center.add_child(_sound_panel)
-
-	_controls_panel = SettingsPanels.create_controls_panel(func() -> void: _show_pause_subpanel(_pause_panel))
-	pause_center.add_child(_controls_panel)
+	_pause_controller = PauseCtrl.new()
+	_pause_controller.pause_toggled.connect(_on_pause_toggled)
+	root.add_child(_pause_controller)
 
 	var toast := NowPlayingToast.new()
 	root.add_child(toast)
@@ -239,35 +226,11 @@ func _build_ui() -> void:
 	root.add_child(_dev_music_panel)
 
 
-func _hide_all_pause_panels() -> void:
-	_pause_panel.visible = false
-	_sound_panel.visible = false
-	_controls_panel.visible = false
-
-
-func _show_pause_subpanel(target: PanelContainer) -> void:
-	_pause_panel.visible = (target == _pause_panel)
-	_sound_panel.visible = (target == _sound_panel)
-	_controls_panel.visible = (target == _controls_panel)
-
-
-func _toggle_pause() -> void:
-	var next_paused := not get_tree().paused
-	get_tree().paused = next_paused
-	if next_paused:
-		_show_pause_subpanel(_pause_panel)
-	else:
-		_hide_all_pause_panels()
-
-
-func _go_to_main_menu() -> void:
-	get_tree().paused = false
-	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
-
-
-func _quit_game() -> void:
-	get_tree().paused = false
-	get_tree().quit()
+func _on_pause_toggled(is_paused: bool) -> void:
+	if is_paused and _dev_music_panel and _dev_music_panel.visible:
+		_dev_music_panel.close_panel()
+	if _objective_hud:
+		_objective_hud.set_externally_hidden(is_paused or Inventory.is_inventory_open)
 
 
 func _make_panel(bg: Color, border: Color) -> PanelContainer:
@@ -369,13 +332,17 @@ func _on_inventory_toggled(is_open: bool) -> void:
 	_move_source_index = -1
 	_inventory_panel.visible = is_open
 	if is_open:
+		if _dev_music_panel and _dev_music_panel.visible:
+			_dev_music_panel.close_panel()
 		_update_detail_text(Inventory.selected_hotbar_index)
+	if _objective_hud:
+		_objective_hud.set_externally_hidden(is_open or get_tree().paused)
 	_refresh_all()
 
 
 func _refresh_all() -> void:
 	for i in range(Inventory.HOTBAR_SIZE):
-		_update_slot_button(_hotbar_buttons[i], i, i == Inventory.selected_hotbar_index, false)
+		_update_slot_button(_hotbar_buttons[i], i, i == Inventory.selected_hotbar_index, i == _move_source_index)
 
 	for i in range(Inventory.TOTAL_SLOTS):
 		_update_slot_button(_inv_buttons[i], i, i == Inventory.selected_hotbar_index, i == _move_source_index)

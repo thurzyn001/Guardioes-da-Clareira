@@ -1,5 +1,5 @@
 extends Area2D
-## Collectible ground drop that pops out and magnetically flies into the player.
+## Collectible ground drop that pops out, clamps to playable bounds, and magnetically flies into the player.
 
 var item_id: String = "wood"
 var amount: int = 1
@@ -11,6 +11,7 @@ var _z_height: float = 0.0
 var _z_velocity: float = 0.0
 var _age: float = 0.0
 var _bob_offset: float = 0.0
+var _full_warn_cooldown: float = 0.0
 var _target_player: Node2D = null
 
 
@@ -22,6 +23,7 @@ func setup(p_item_id: String, p_amount: int, launch_dir: Vector2) -> void:
 
 
 func _ready() -> void:
+	add_to_group("pickups")
 	_bob_offset = randf() * TAU
 	var data := Inventory.get_item_data(item_id)
 	if data and data.icon:
@@ -31,6 +33,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_age += delta
+	if _full_warn_cooldown > 0.0:
+		_full_warn_cooldown = maxf(0.0, _full_warn_cooldown - delta)
 
 	# Pop-out hop physics
 	if _z_height > 0.0 or _z_velocity > 0.0:
@@ -42,6 +46,8 @@ func _physics_process(delta: float) -> void:
 			_velocity *= 0.25
 
 	global_position += _velocity * delta
+	global_position.x = clampf(global_position.x, -474.0, 474.0)
+	global_position.y = clampf(global_position.y, -452.0, 474.0)
 	_velocity = _velocity.move_toward(Vector2.ZERO, 140.0 * delta)
 
 	# Gentle magnet toward player after short spawn grace period
@@ -52,14 +58,45 @@ func _physics_process(delta: float) -> void:
 			var to_player := _target_player.global_position - global_position
 			var dist := to_player.length()
 			if dist < 10.0:
-				var leftover := Inventory.add_item(item_id, amount)
-				if leftover == 0:
-					AudioManager.play_sfx("pickup", 0.08, -2.0)
-					queue_free()
-					return
-			elif dist < 42.0:
+				if Inventory.has_space_for(item_id, 1):
+					var prev_amount := amount
+					var leftover := Inventory.add_item(item_id, amount)
+					if leftover < prev_amount:
+						AudioManager.play_sfx("pickup", 0.08, -2.0)
+					if leftover <= 0:
+						queue_free()
+						return
+					amount = leftover
+				elif _full_warn_cooldown <= 0.0:
+					_full_warn_cooldown = 1.6
+					_z_velocity = 36.0
+					AudioManager.play_sfx("clink_immune", 0.08, -11.0)
+					_spawn_full_warning_label()
+			elif dist < 42.0 and Inventory.has_space_for(item_id, 1):
 				var pull_speed := lerpf(160.0, 65.0, dist / 42.0)
 				global_position += to_player.normalized() * pull_speed * delta
 
 	var bob := sin(_age * 5.0 + _bob_offset) * 1.2 if _z_height == 0.0 else 0.0
 	sprite.position.y = -_z_height + bob
+
+
+func _spawn_full_warning_label() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var lbl := Label.new()
+	lbl.text = "Inventario cheio!"
+	lbl.position = global_position + Vector2(-42.0, -22.0)
+	lbl.custom_minimum_size = Vector2(84.0, 12.0)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.z_index = 40
+	lbl.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	lbl.add_theme_font_size_override("font_size", 7)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.56, 1.0))
+	lbl.add_theme_color_override("font_outline_color", Color(0.16, 0.10, 0.14, 0.96))
+	lbl.add_theme_constant_override("outline_size", 2)
+	parent.add_child(lbl)
+	var tw := lbl.create_tween().set_parallel(true)
+	tw.tween_property(lbl, "position:y", lbl.position.y - 12.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.9).set_delay(0.15)
+	tw.chain().tween_callback(lbl.queue_free)

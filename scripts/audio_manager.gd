@@ -7,88 +7,13 @@ signal music_pause_toggled(is_paused: bool)
 
 enum MusicMode { ORDER, SHUFFLE, SELECT }
 
-const SETTINGS_PATH := "user://audio_settings.cfg"
+const Catalog := preload("res://scripts/audio_catalog.gd")
+const SettingsStore := preload("res://scripts/audio_settings_store.gd")
+
 const SFX_POOL_SIZE := 16
-const AMBIENT_WIND_PATH := "res://assets/audio/ambient/wind_grass.wav"
-
-const CHANNEL_ORDER := ["music", "sfx", "birds", "wind", "grass", "leaves"]
-
-const CHANNELS := {
-	"music": {"bus": "Music", "send": "Master", "label": "Musica", "default_vol": 0.55},
-	"sfx": {"bus": "SFX", "send": "Master", "label": "Efeitos (geral)", "default_vol": 0.80},
-	"birds": {"bus": "Birds", "send": "SFX", "label": "Passaros", "default_vol": 0.75},
-	"wind": {"bus": "Wind", "send": "SFX", "label": "Vento", "default_vol": 0.70},
-	"grass": {"bus": "Grass", "send": "SFX", "label": "Grama", "default_vol": 0.75},
-	"leaves": {"bus": "Leaves", "send": "SFX", "label": "Folhas", "default_vol": 0.75},
-}
-
-const SFX_DEFS := {
-	"step": {"path": "res://assets/audio/sfx/step.wav", "bus": "SFX"},
-	"step_1": {"path": "res://assets/audio/sfx/step_1.wav", "bus": "SFX"},
-	"step_2": {"path": "res://assets/audio/sfx/step_2.wav", "bus": "SFX"},
-	"step_3": {"path": "res://assets/audio/sfx/step_3.wav", "bus": "SFX"},
-	"axe_wood": {"path": "res://assets/audio/sfx/axe_wood.wav", "bus": "SFX"},
-	"axe_wood_1": {"path": "res://assets/audio/sfx/axe_wood_1.wav", "bus": "SFX"},
-	"axe_wood_2": {"path": "res://assets/audio/sfx/axe_wood_2.wav", "bus": "SFX"},
-	"axe_wood_3": {"path": "res://assets/audio/sfx/axe_wood_3.wav", "bus": "SFX"},
-	"tree_break": {"path": "res://assets/audio/sfx/tree_break.wav", "bus": "SFX"},
-	"pick_stone": {"path": "res://assets/audio/sfx/pick_stone.wav", "bus": "SFX"},
-	"pick_stone_1": {"path": "res://assets/audio/sfx/pick_stone_1.wav", "bus": "SFX"},
-	"pick_stone_2": {"path": "res://assets/audio/sfx/pick_stone_2.wav", "bus": "SFX"},
-	"pick_stone_3": {"path": "res://assets/audio/sfx/pick_stone_3.wav", "bus": "SFX"},
-	"rock_break": {"path": "res://assets/audio/sfx/rock_break.wav", "bus": "SFX"},
-	"clink_immune": {"path": "res://assets/audio/sfx/clink_immune.wav", "bus": "SFX"},
-	"pickup": {"path": "res://assets/audio/sfx/pickup.wav", "bus": "SFX"},
-	"inv_move": {"path": "res://assets/audio/sfx/inv_move.wav", "bus": "SFX"},
-	"inv_open": {"path": "res://assets/audio/sfx/inv_open.wav", "bus": "SFX"},
-	"jump": {"path": "res://assets/audio/sfx/jump.wav", "bus": "SFX"},
-	"land": {"path": "res://assets/audio/sfx/land.wav", "bus": "SFX"},
-	"bonk": {"path": "res://assets/audio/sfx/bonk.wav", "bus": "SFX"},
-	"bubble_pop": {"path": "res://assets/audio/sfx/bubble_pop.wav", "bus": "SFX"},
-	"dust_off": {"path": "res://assets/audio/sfx/dust_off.wav", "bus": "SFX"},
-	"speech_blip": {"path": "res://assets/audio/sfx/speech_blip.wav", "bus": "SFX"},
-	"lantern_buzz": {"path": "res://assets/audio/ambient/lantern_buzz.wav", "bus": "SFX"},
-	"bird_1": {"path": "res://assets/audio/ambient/bird_1.wav", "bus": "Birds"},
-	"bird_2": {"path": "res://assets/audio/ambient/bird_2.wav", "bus": "Birds"},
-	"bird_3": {"path": "res://assets/audio/ambient/bird_3.wav", "bus": "Birds"},
-	"bird_4": {"path": "res://assets/audio/ambient/bird_4.wav", "bus": "Birds"},
-	"bird_5": {"path": "res://assets/audio/ambient/bird_5.wav", "bus": "Birds"},
-	"bird_6": {"path": "res://assets/audio/ambient/bird_6.wav", "bus": "Birds"},
-	"wind_gust": {"path": "res://assets/audio/ambient/wind_gust.wav", "bus": "Wind"},
-	"wind_gust_1": {"path": "res://assets/audio/ambient/wind_gust_1.wav", "bus": "Wind"},
-	"wind_gust_2": {"path": "res://assets/audio/ambient/wind_gust_2.wav", "bus": "Wind"},
-	"grass_swish": {"path": "res://assets/audio/ambient/grass_swish.wav", "bus": "Grass"},
-	"grass_swish_1": {"path": "res://assets/audio/ambient/grass_swish_1.wav", "bus": "Grass"},
-	"grass_swish_2": {"path": "res://assets/audio/ambient/grass_swish_2.wav", "bus": "Grass"},
-	"grass_swish_3": {"path": "res://assets/audio/ambient/grass_swish_3.wav", "bus": "Grass"},
-	"leaf_rustle": {"path": "res://assets/audio/ambient/leaf_rustle.wav", "bus": "Leaves"},
-	"leaf_rustle_1": {"path": "res://assets/audio/ambient/leaf_rustle_1.wav", "bus": "Leaves"},
-	"leaf_rustle_2": {"path": "res://assets/audio/ambient/leaf_rustle_2.wav", "bus": "Leaves"},
-	"leaf_rustle_3": {"path": "res://assets/audio/ambient/leaf_rustle_3.wav", "bus": "Leaves"},
-}
-
-const SFX_GROUPS := {
-	"step": ["step", "step_1", "step_2", "step_3"],
-	"axe_wood": ["axe_wood", "axe_wood_1", "axe_wood_2", "axe_wood_3"],
-	"pick_stone": ["pick_stone", "pick_stone_1", "pick_stone_2", "pick_stone_3"],
-	"bird": ["bird_1", "bird_2", "bird_3", "bird_4", "bird_5", "bird_6"],
-	"wind_gust": ["wind_gust", "wind_gust_1", "wind_gust_2"],
-	"grass_swish": ["grass_swish", "grass_swish_1", "grass_swish_2", "grass_swish_3"],
-	"leaf_rustle": ["leaf_rustle", "leaf_rustle_1", "leaf_rustle_2", "leaf_rustle_3"],
-}
-
-const TRACK_INFOS := [
-	{"title": "1. Morning Meadow", "path": "res://assets/audio/music/track_01.wav"},
-	{"title": "2. Sunny Clover", "path": "res://assets/audio/music/track_02.wav"},
-	{"title": "3. Breeze & Blossoms", "path": "res://assets/audio/music/track_03.wav"},
-	{"title": "4. Cozy Woods", "path": "res://assets/audio/music/track_04.wav"},
-	{"title": "5. Golden Afternoon", "path": "res://assets/audio/music/track_05.wav"},
-	{"title": "6. Gentle Brook", "path": "res://assets/audio/music/track_06.wav"},
-	{"title": "7. Blossom Dance", "path": "res://assets/audio/music/track_07.wav"},
-	{"title": "8. Starry Campfire", "path": "res://assets/audio/music/track_08.wav"},
-	{"title": "9. Pebble Path", "path": "res://assets/audio/music/track_09.wav"},
-	{"title": "10. Pastel Sunset", "path": "res://assets/audio/music/track_10.wav"},
-]
+const SFX_THROTTLE_MS := 65
+const CHANNEL_ORDER := Catalog.CHANNEL_ORDER
+const CHANNELS := Catalog.CHANNELS
 
 var music_mode: MusicMode = MusicMode.ORDER
 var _channel_state: Dictionary = {}
@@ -97,6 +22,7 @@ var _sfx_entries: Dictionary = {}
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_pool_idx: int = 0
 var _last_group_choice: Dictionary = {}
+var _last_sfx_time_ms: Dictionary = {}
 
 var _music_streams: Array[AudioStream] = []
 var _music_player: AudioStreamPlayer
@@ -113,7 +39,7 @@ func _ready() -> void:
 	_ensure_buses()
 	_load_streams()
 	_create_players()
-	_load_settings()
+	music_mode = SettingsStore.load_settings(_channel_state, int(MusicMode.ORDER)) as MusicMode
 	_apply_all_buses()
 	_start_ambient()
 	_play_next_track()
@@ -161,13 +87,13 @@ func _ensure_buses() -> void:
 
 
 func _load_streams() -> void:
-	for key in SFX_DEFS:
-		var def: Dictionary = SFX_DEFS[key]
+	for key in Catalog.SFX_DEFS:
+		var def: Dictionary = Catalog.SFX_DEFS[key]
 		var stream := load(def["path"]) as AudioStream
 		if stream:
 			_sfx_entries[key] = {"stream": stream, "bus": StringName(def["bus"])}
 
-	for info in TRACK_INFOS:
+	for info in Catalog.TRACK_INFOS:
 		var stream := load(info["path"]) as AudioStream
 		if stream:
 			_music_streams.append(stream)
@@ -197,12 +123,12 @@ func _create_players() -> void:
 
 
 func _start_ambient() -> void:
-	var wind := load(AMBIENT_WIND_PATH) as AudioStream
+	var wind := load(Catalog.AMBIENT_WIND_PATH) as AudioStream
 	if wind is AudioStreamWAV:
 		var wav := wind.duplicate() as AudioStreamWAV
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
-		wav.loop_end = int(wav.get_length() * float(wav.mix_rate))
+		wav.loop_end = int(roundf(wav.get_length() * float(wav.mix_rate)))
 		_ambient_player.stream = wav
 		_ambient_player.play()
 	elif wind:
@@ -218,14 +144,19 @@ func _schedule_next_bird() -> void:
 
 
 func _on_bird_timer_timeout() -> void:
-	play_sfx("bird", 0.14, -10.0)
+	if not get_tree().paused:
+		play_sfx("bird", 0.14, -10.0)
 	_schedule_next_bird()
 
 
 func play_sfx(sfx_id: String, pitch_jitter: float = 0.06, volume_db: float = 0.0) -> void:
+	var now_ms := Time.get_ticks_msec()
+	if now_ms - int(_last_sfx_time_ms.get(sfx_id, -999)) < SFX_THROTTLE_MS:
+		return
+
 	var resolved_id := sfx_id
-	if SFX_GROUPS.has(sfx_id):
-		var variants: Array = SFX_GROUPS[sfx_id]
+	if Catalog.SFX_GROUPS.has(sfx_id):
+		var variants: Array = Catalog.SFX_GROUPS[sfx_id]
 		var prev_choice: String = _last_group_choice.get(sfx_id, "")
 		var candidate: String = variants[randi() % variants.size()]
 		if variants.size() > 1 and candidate == prev_choice:
@@ -246,6 +177,7 @@ func play_sfx(sfx_id: String, pitch_jitter: float = 0.06, volume_db: float = 0.0
 		chosen = _sfx_pool[_sfx_pool_idx]
 		_sfx_pool_idx = (_sfx_pool_idx + 1) % _sfx_pool.size()
 
+	_last_sfx_time_ms[sfx_id] = now_ms
 	chosen.bus = entry["bus"]
 	chosen.stream = entry["stream"]
 	chosen.volume_db = volume_db
@@ -280,7 +212,7 @@ func set_channel_volume(channel_id: String, vol: float) -> void:
 		# Dragging the slider up from the muted 0% position unmutes.
 		_channel_state[channel_id]["muted"] = false
 	_apply_channel_bus(channel_id)
-	_save_settings()
+	SettingsStore.save_settings(_channel_state, int(music_mode))
 	settings_changed.emit()
 
 
@@ -297,7 +229,7 @@ func set_channel_muted(channel_id: String, muted: bool) -> void:
 		_channel_state[channel_id]["volume"] = prev if prev > 0.001 else float(CHANNELS[channel_id]["default_vol"])
 	_channel_state[channel_id]["muted"] = muted
 	_apply_channel_bus(channel_id)
-	_save_settings()
+	SettingsStore.save_settings(_channel_state, int(music_mode))
 	settings_changed.emit()
 
 
@@ -313,7 +245,7 @@ func cycle_music_mode() -> void:
 func set_music_mode(mode: MusicMode) -> void:
 	music_mode = mode
 	_music_queue.clear()
-	_save_settings()
+	SettingsStore.save_settings(_channel_state, int(music_mode))
 	settings_changed.emit()
 
 
@@ -337,9 +269,9 @@ func get_current_track_index() -> int:
 
 
 func get_track_title(index: int) -> String:
-	if index < 0 or index >= TRACK_INFOS.size():
+	if index < 0 or index >= Catalog.TRACK_INFOS.size():
 		return "-"
-	return String(TRACK_INFOS[index]["title"])
+	return String(Catalog.TRACK_INFOS[index]["title"])
 
 
 func get_current_track_name() -> String:
@@ -385,7 +317,7 @@ func seek_music(delta_seconds: float) -> void:
 	settings_changed.emit()
 
 
-func play_track(index: int, record_history: bool = true) -> void:
+func play_track(index: int, record_history: bool = true, emit_toast: bool = true) -> void:
 	if _music_streams.is_empty():
 		return
 	var clamped := clampi(index, 0, _music_streams.size() - 1)
@@ -396,10 +328,12 @@ func play_track(index: int, record_history: bool = true) -> void:
 	_current_track_idx = clamped
 	_music_queue.erase(clamped)
 	_music_player.stream = _music_streams[_current_track_idx]
+	_music_player.volume_db = float(Catalog.TRACK_INFOS[_current_track_idx].get("gain_db", 0.0))
 	_music_player.stream_paused = false
 	_music_player.play()
 	settings_changed.emit()
-	track_started.emit(_current_track_idx, get_current_track_name())
+	if emit_toast:
+		track_started.emit(_current_track_idx, get_current_track_name())
 
 
 func skip_music_track() -> void:
@@ -429,6 +363,7 @@ func _play_next_track() -> void:
 		return
 
 	var next_idx := 0
+	var emit_toast := true
 	match music_mode:
 		MusicMode.SHUFFLE:
 			if _music_queue.is_empty():
@@ -442,11 +377,15 @@ func _play_next_track() -> void:
 					_music_queue[swap_i] = tmp
 			next_idx = _music_queue.pop_front()
 		MusicMode.SELECT:
-			next_idx = 0 if _current_track_idx < 0 else _current_track_idx
+			if _current_track_idx >= 0:
+				next_idx = _current_track_idx
+				emit_toast = false
+			else:
+				next_idx = 0
 		_:
 			next_idx = 0 if _current_track_idx < 0 else (_current_track_idx + 1) % _music_streams.size()
 
-	play_track(next_idx)
+	play_track(next_idx, true, emit_toast)
 
 
 func _apply_all_buses() -> void:
@@ -464,26 +403,3 @@ func _apply_channel_bus(channel_id: String) -> void:
 	var db := linear_to_db(maxf(vol, 0.0001))
 	AudioServer.set_bus_volume_db(idx, db)
 	AudioServer.set_bus_mute(idx, muted or vol <= 0.001)
-
-
-func _save_settings() -> void:
-	var cfg := ConfigFile.new()
-	for ch_id in CHANNEL_ORDER:
-		cfg.set_value("audio", ch_id + "_volume", get_channel_volume(ch_id))
-		cfg.set_value("audio", ch_id + "_muted", is_channel_muted(ch_id))
-		cfg.set_value("audio", ch_id + "_prev_volume", float(_channel_state[ch_id].get("prev_volume", get_channel_volume(ch_id))))
-	cfg.set_value("audio", "music_mode", int(music_mode))
-	cfg.save(SETTINGS_PATH)
-
-
-func _load_settings() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) != OK:
-		return
-	for ch_id in CHANNEL_ORDER:
-		var def_vol := float(CHANNELS[ch_id]["default_vol"])
-		_channel_state[ch_id]["volume"] = clampf(float(cfg.get_value("audio", ch_id + "_volume", def_vol)), 0.0, 1.0)
-		_channel_state[ch_id]["muted"] = bool(cfg.get_value("audio", ch_id + "_muted", false))
-		_channel_state[ch_id]["prev_volume"] = clampf(float(cfg.get_value("audio", ch_id + "_prev_volume", _channel_state[ch_id]["volume"])), 0.0, 1.0)
-	var saved_mode := int(cfg.get_value("audio", "music_mode", int(MusicMode.ORDER)))
-	music_mode = clampi(saved_mode, 0, 2) as MusicMode

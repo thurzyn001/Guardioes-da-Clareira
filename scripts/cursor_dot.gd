@@ -18,6 +18,12 @@ func _exit_tree() -> void:
 
 func _process(_delta: float) -> void:
 	var ui_blocking := Inventory.is_inventory_open or get_tree().paused
+	var player := get_tree().get_first_node_in_group("player")
+	if player and bool(player.get("is_reading_sign")):
+		ui_blocking = true
+	var inv_ui := get_tree().get_first_node_in_group("inventory_ui")
+	if inv_ui and inv_ui.has_method("is_cursor_ui_open") and bool(inv_ui.call("is_cursor_ui_open")):
+		ui_blocking = true
 	if ui_blocking:
 		_dot.visible = false
 		if Input.get_mouse_mode() != Input.MOUSE_MODE_VISIBLE:

@@ -1,7 +1,8 @@
 class_name LoreSign
 extends Node2D
-## Wooden signboard beside the northern forest entrance that types out a warning poem
-## ("Aqui diz: ...") inside an auto-scrolling dialogue box with speech sound blips.
+## Wooden signboard that types out a lore note or warning inside an auto-scrolling dialogue box.
+
+signal sign_read(sign_id: String)
 
 const SIGN_TEX := preload("res://assets/sprites/lore_sign.png")
 
@@ -17,9 +18,16 @@ quem vai no escuro nao volta a bonanca.\""""
 
 const CHARS_PER_SECOND: float = 28.0
 
+@export var sign_id: String = "north_gate"
+@export var header_text: String = "Aqui diz:"
+@export var lore_text: String = POEM_TEXT
+
+var has_been_read: bool = false
+
 var _prompt_label: Label
 var _dialog_layer: CanvasLayer
 var _dialog_panel: PanelContainer
+var _header_lbl: Label
 var _scroll: ScrollContainer
 var _poem_lbl: Label
 var _hint_btn: Button
@@ -30,6 +38,14 @@ var _char_float: float = 0.0
 var _shown_chars: int = 0
 var _blip_counter: int = 0
 var _need_scroll_bottom: bool = false
+
+
+func setup(p_id: String, p_header: String, p_text: String) -> void:
+	sign_id = p_id
+	header_text = p_header
+	lore_text = p_text
+	if _header_lbl:
+		_header_lbl.text = header_text
 
 
 func _ready() -> void:
@@ -122,11 +138,11 @@ func _build_dialog_ui() -> void:
 	vbox.add_theme_constant_override("separation", 4)
 	_dialog_panel.add_child(vbox)
 
-	var header := Label.new()
-	header.text = "Aqui diz:"
-	header.add_theme_font_size_override("font_size", 10)
-	header.add_theme_color_override("font_color", Color(1.0, 0.87, 0.52, 1.0))
-	vbox.add_child(header)
+	_header_lbl = Label.new()
+	_header_lbl.text = header_text
+	_header_lbl.add_theme_font_size_override("font_size", 10)
+	_header_lbl.add_theme_color_override("font_color", Color(1.0, 0.87, 0.52, 1.0))
+	vbox.add_child(_header_lbl)
 
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size = Vector2(236, 54)
@@ -165,16 +181,17 @@ func _process(delta: float) -> void:
 		_prompt_label.visible = false
 	else:
 		var dist := player.global_position.distance_to(global_position)
-		_player_near = dist <= 36.0 and not Inventory.is_inventory_open and not get_tree().paused
+		var reading_other := bool(player.get("is_reading_sign")) and not _is_open
+		_player_near = dist <= 36.0 and not Inventory.is_inventory_open and not get_tree().paused and not reading_other
 		_prompt_label.visible = _player_near and not _is_open
 
 	if _is_open and _is_typing:
 		_char_float += delta * CHARS_PER_SECOND
-		var target_chars := mini(POEM_TEXT.length(), int(floorf(_char_float)))
+		var target_chars := mini(lore_text.length(), int(floorf(_char_float)))
 		if target_chars > _shown_chars:
-			var newly_added := POEM_TEXT.substr(_shown_chars, target_chars - _shown_chars)
+			var newly_added := lore_text.substr(_shown_chars, target_chars - _shown_chars)
 			_shown_chars = target_chars
-			_poem_lbl.text = POEM_TEXT.substr(0, _shown_chars)
+			_poem_lbl.text = lore_text.substr(0, _shown_chars)
 			_need_scroll_bottom = true
 			for idx in range(newly_added.length()):
 				var ch := newly_added[idx]
@@ -182,7 +199,7 @@ func _process(delta: float) -> void:
 					_blip_counter += 1
 					if _blip_counter % 2 == 1:
 						AudioManager.play_sfx("speech_blip", 0.16, -9.0)
-			if _shown_chars >= POEM_TEXT.length():
+			if _shown_chars >= lore_text.length():
 				_finish_typing()
 
 	if _need_scroll_bottom:
@@ -215,8 +232,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _player_near:
 		return
 
+	var player := get_tree().get_first_node_in_group("player")
+	if player and bool(player.get("is_reading_sign")):
+		return
+
 	var clicked_sign := false
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and ev_is_left_click(event):
 		var mouse_world := get_global_mouse_position()
 		if mouse_world.distance_to(global_position + Vector2(0.0, -6.0)) <= 16.0:
 			clicked_sign = true
@@ -224,6 +245,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if clicked_sign or event.is_action_pressed("interact"):
 		open_poem()
 		get_viewport().set_input_as_handled()
+
+
+func ev_is_left_click(event: InputEventMouseButton) -> bool:
+	return event.pressed and event.button_index == MOUSE_BUTTON_LEFT
 
 
 func open_poem() -> void:
@@ -234,6 +259,7 @@ func open_poem() -> void:
 	_char_float = 0.0
 	_shown_chars = 0
 	_blip_counter = 0
+	_header_lbl.text = header_text
 	_poem_lbl.text = ""
 	_scroll.scroll_vertical = 0
 	_hint_btn.text = "Pular [F]"
@@ -241,13 +267,15 @@ func open_poem() -> void:
 	var player := get_tree().get_first_node_in_group("player")
 	if player and "is_reading_sign" in player:
 		player.is_reading_sign = true
+	has_been_read = true
+	sign_read.emit(sign_id)
 	AudioManager.play_sfx("inv_open", 0.08, -5.0)
 
 
 func _finish_typing() -> void:
 	_is_typing = false
-	_shown_chars = POEM_TEXT.length()
-	_poem_lbl.text = POEM_TEXT
+	_shown_chars = lore_text.length()
+	_poem_lbl.text = lore_text
 	_hint_btn.text = "Fechar [F / Esc]"
 	_scroll_to_bottom.call_deferred()
 

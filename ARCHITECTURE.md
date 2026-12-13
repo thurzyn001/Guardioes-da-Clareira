@@ -9,17 +9,17 @@ O jogo é um projeto Godot 4.8 em GDScript, com renderização GL Compatibility 
 ```mermaid
 flowchart TD
     Menu["scenes/main_menu.tscn<br/>main_menu.gd"] --> Main["scenes/main.tscn"]
-    Main --> Player["Player<br/>player.gd"]
+    Main --> Player["Player<br/>player.gd + 5 componentes"]
     Main --> Spawner["WorldSpawner<br/>world_spawner.gd"]
     Main --> Forest["DeepForestBorder<br/>deep_forest_border.gd"]
     Main --> Ambience["NatureAmbience<br/>nature_ambience.gd"]
-    Main --> UI["InventoryUI<br/>inventory_ui.gd"]
+    Main --> UI["InventoryUI<br/>inventory_ui.gd + Pause/Objective"]
     Spawner --> Harvestable["Tree / Rock<br/>harvestable.gd"]
     Harvestable --> Pickup["Pickup<br/>pickup.gd"]
     Player --> Inventory["Autoload Inventory<br/>inventory_manager.gd"]
     Pickup --> Inventory
     UI --> Inventory
-    Player --> Audio["Autoload AudioManager<br/>audio_manager.gd"]
+    Player --> Audio["Autoload AudioManager<br/>audio_manager.gd + Catalog/Store"]
     UI --> Audio
     Menu --> Audio
     Ambience --> Critters["Bird e Critters"]
@@ -53,25 +53,19 @@ flowchart TD
 
 ### Jogador
 
-Arquivo principal: `scripts/player.gd`, com a cena `scenes/player.tscn`.
+Arquivo principal: `scripts/player.gd`, com a cena `scenes/player.tscn`, organizado como orquestrador sobre 5 componentes modulares:
 
-Responsabilidades atuais:
-
-- Movimento, corrida, agachamento e pulo
-- Stamina e exaustão
-- Uso de ferramenta e hitbox de impacto
-- Direção do corpo e da ferramenta conforme o cursor
-- Animações de estados, incluindo sentar, dormir e fidgets
-- Câmera, zoom e screen shake
-- Interação com pedras e estados especiais
-
-É o script mais acoplado do projeto. Novas mecânicas do jogador devem ser avaliadas como componentes separados antes de entrarem nele.
+- `scripts/player_stamina.gd` (`PlayerStamina`): consumo, atraso de regeneração, exaustão e recuperação
+- `scripts/player_movement.gd` (`PlayerMovement`): física vertical de pulo, subida/equilíbrio em pedras, proteção contra sobreposição e detecção de *bonk* no sprint
+- `scripts/player_tool_controller.gd` (`PlayerToolController`): troca suave de mão, postura nas costas, balanço sincronizado no ar e arremesso de fidget
+- `scripts/player_animator.gd` (`PlayerAnimator`): direção em 8 setores, fila de estados especiais (`BONK_FALL`, `SLEEP_FALL`, `DUST_OFF`), fidgets e ciclo idle→sentar→dormir
+- `scripts/player_camera_fx.gd` (`PlayerCameraFX`): zoom, tremor de câmera, sombra dinâmica, partículas, passos e ajuste de `z_index` ao olhar para o norte
 
 Componentes vizinhos:
 
 - `scripts/stamina_bar.gd`: desenho da barra de stamina
 - `scripts/sleep_bubble.gd`: balão visual de sono
-- `resources/player_frames.tres`: frames de animação do jogador
+- `resources/player_frames.tres`: frames de animação do jogador (90 linhas / 18 estados)
 
 ### Inventário e itens
 
@@ -108,25 +102,22 @@ Jogador usa ferramenta
 
 ### Áudio
 
-Autoload: `AudioManager`, em `scripts/audio_manager.gd`.
+Autoload: `AudioManager`, em `scripts/audio_manager.gd`, apoiado por `scripts/audio_catalog.gd` (`AudioCatalog`) e `scripts/audio_settings_store.gd` (`AudioSettingsStore`).
 
 Responsabilidades:
 
-- Carregar 10 faixas de música e os efeitos/ambientes
-- Controlar reprodução, pausa, avanço, retorno, busca e modos de fila
-- Gerenciar canais e volumes de música, efeitos e ambiente
-- Tocar SFX por nome
-- Emitir sinais quando uma faixa começa ou configurações mudam
-- Persistir configurações em `user://audio_settings.cfg`
+- `AudioCatalog`: catálogo central das 10 faixas de música (com `gain_db` de normalização), definição dos 6 barramentos e mapeamento de SFX/grupos
+- `AudioSettingsStore`: persistência em `user://audio_settings.cfg`
+- `AudioManager`: controle de reprodução, pausa, avanço, retorno, busca, modos de fila, pool de SFX com throttle anti-empilhamento (`65 ms`) e emissão de sinais
 
-`scripts/now_playing_toast.gd` mostra a faixa atual. `scripts/dev_music_panel.gd` é o painel rápido de música acessível durante o jogo. `scripts/settings_panels.gd` constrói os painéis compartilhados de música/sons e controles usados no menu e na pausa.
+`scripts/now_playing_toast.gd` mostra a faixa atual (suprimindo reexibição repetida no modo *Selecione*). `scripts/dev_music_panel.gd` é o painel rápido de música acessível durante o jogo (`N` / `F8`). `scripts/settings_panels.gd` constrói os painéis compartilhados de música/sons, controles e créditos usados no menu e na pausa.
 
 As músicas atuais estão em WAV e dominam o tamanho do repositório. Converter para OGG é uma melhoria futura de peso, não de arquitetura.
 
 ### Mundo, floresta e lore
 
-- `scripts/deep_forest_border.gd`: constrói a borda da floresta profunda, muro, lanternas e elementos de cenário
-- `scripts/lore_sign.gd`: placa interativa com texto de lore em caixa de diálogo
+- `scripts/deep_forest_border.gd`: constrói a borda da floresta profunda, muro, lanternas, olhos amarelos e 4 placas de lore espalhadas pela clareira
+- `scripts/lore_sign.gd`: placa interativa configurável (`setup(...)`) com sinal `sign_read(sign_id)` e texto digitado em caixa de diálogo
 - `scripts/nature_ambience.gd`: coordena pássaros, vento, folhas e critters
 - `scripts/wind_gust.gd`: rajada de vento visual/sonora
 - `scripts/bird.gd`: pássaro ambiente
@@ -148,18 +139,20 @@ Cada critter cuida do próprio movimento e comportamento. `nature_ambience.gd` �
 
 Grande parte da UI é construída por código, não montada visualmente nas cenas:
 
-- `scripts/main_menu.gd`: menu principal
-- `scripts/inventory_ui.gd`: HUD, inventário, pausa e painéis durante o jogo
-- `scripts/settings_panels.gd`: fábricas compartilhadas de painéis, botões e controles de áudio
+- `scripts/main_menu.gd`: menu principal (com subpainéis de música/sons, controles e créditos)
+- `scripts/inventory_ui.gd`: HUD, hotbar, inventário e orquestração de modais
+- `scripts/pause_menu_controller.gd`: menu de pausa e subpainéis (`Musica e Sons`, `Controles`, `Creditos`)
+- `scripts/objective_hud.gd`: checklist inicial *Primeiros Passos* no canto superior esquerdo
+- `scripts/settings_panels.gd`: fábricas compartilhadas de painéis, botões, controles de áudio e créditos
 - `scripts/dev_music_panel.gd`: painel rápido de música
 - `scripts/now_playing_toast.gd`: aviso da faixa atual
-- `scripts/cursor_dot.gd`: cursor customizado
+- `scripts/cursor_dot.gd`: cursor customizado (ocultado automaticamente quando modais ou placas estão abertos)
 
 Isso dá flexibilidade, mas torna ajustes visuais menos óbvios para quem espera encontrar tudo no editor de cenas.
 
 ## Entradas
 
-As ações principais ficam em `project.godot`: movimento, interagir, construir, inventário, correr, pular, agachar e sentar, além das ações de hotbar. Alguns atalhos de UI e mouse ainda são tratados diretamente nos scripts, como N/F8 para música, scroll para hotbar/zoom e clique para ferramenta.
+As ações principais ficam em `project.godot`: movimento, interagir, construir, inventário, correr, pular, agachar, sentar, hotbar (`hotbar_1..6`) e `music_panel` (`N` / `F8`). Scroll do mouse para hotbar/zoom e clique para ferramenta continuam tratados nos scripts.
 
 Ao adicionar um controle novo, prefira criar uma ação no Input Map e documentá-la no README e no painel de controles.
 
@@ -175,18 +168,15 @@ Hoje, só as configurações de áudio são salvas, em `user://audio_settings.cf
 
 ## Dívidas técnicas conhecidas
 
-- `player.gd` concentra responsabilidades demais e é o primeiro candidato a extração de componentes.
-- `audio_manager.gd` mistura catálogo de faixas, reprodução, canais, SFX, ambiente e persistência.
-- `inventory_ui.gd` mistura HUD, inventário, pausa e painéis.
-- UI construída por código dificulta revisão visual rápida.
-- Não há testes automatizados.
-- Músicas em WAV deixam o repositório pesado.
-- O histórico Git ainda é curto, então mudanças grandes devem ser quebradas em commits menores daqui em diante.
+- UI construída por código dificulta revisão visual rápida no editor.
+- Músicas ainda estão em WAV até que `ffmpeg` esteja disponível para conversão para OGG Vorbis (roteiro documentado em `docs/TECHNICAL_AUDIT.md`).
+- Persistência do progresso do mundo (posição, inventário, recursos, placas lidas) ainda está em fase de especificação (`docs/GAME_DESIGN.md`).
+- Alguns sprites iniciais de cenário e animais ainda têm pixels semitransparentes nas bordas.
 
 ## Direção sugerida
 
 1. Manter este mapa atualizado conforme os sistemas mudarem.
-2. Extrair componentes do jogador em passos pequenos e testados.
-3. Separar catálogo/configuração de áudio da reprodução, se o sistema crescer.
+2. Rodar `tests/run_tests.gd` antes de cada commit para evitar regressões.
+3. Implementar o sistema de save e a mecânica de resina/lanternas seguindo `docs/GAME_DESIGN.md`.
 4. Manter a lista viva de bugs e features em [TODO.md](TODO.md), em vez de depender de memória de conversa.
 5. Só reorganizar pastas quando houver ganho claro e tempo para validar todas as referências no Godot.

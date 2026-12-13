@@ -71,6 +71,31 @@ func get_item_data(item_id: String) -> ItemData:
 	return _registry.get(item_id, null)
 
 
+func get_available_space_for(item_id: String) -> int:
+	var data := get_item_data(item_id)
+	if data == null:
+		return 0
+	var space := 0
+	for slot in slots:
+		if slot.is_empty():
+			space += data.max_stack
+		elif slot.get("item_id", "") == item_id:
+			space += maxi(0, data.max_stack - int(slot.get("count", 0)))
+	return space
+
+
+func has_space_for(item_id: String, min_amount: int = 1) -> bool:
+	return get_available_space_for(item_id) >= maxi(1, min_amount)
+
+
+func get_item_count(item_id: String) -> int:
+	var total := 0
+	for slot in slots:
+		if slot.get("item_id", "") == item_id:
+			total += int(slot.get("count", 0))
+	return total
+
+
 func get_slot(index: int) -> Dictionary:
 	if index < 0 or index >= TOTAL_SLOTS:
 		return {}

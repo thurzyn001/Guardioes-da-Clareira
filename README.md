@@ -14,10 +14,10 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 - Stamina consumida por ações e corrida
 - Ferramentas iniciais: espada, picareta e machado de pedra
 - Árvores e pedras coletáveis, com respawn automático
-- Inventário com hotbar de 6 slots e mochila, totalizando 18 slots
+- Inventário com hotbar de 6 slots, mochila (18 slots) e seção **Importantes** para guardar e reler cartas e itens-chave
 - Itens coletáveis no chão e empilhamento de recursos
 - Mundo povoado por pássaros, esquilos, guaxinins, borboletas, joaninhas e minhocas
-- Floresta profunda, muro de pedra, lanternas, 4 cartas poéticas deixadas em locais aleatórios (chão, muro, árvores e pedras) e checklist inicial (*Primeiros Passos*)
+- Floresta profunda, muro de pedra, lanternas, 4 cartas poéticas deixadas em locais aleatórios (chão, muro, árvores e pedras), leitor em pergaminho de alta legibilidade, setas de localização por proximidade e checklist inicial (*Primeiros Passos*)
 - Player de música com 10 faixas, modos de reprodução, normalização de volume e painel de sons
 - Sons ambientes e efeitos sonoros com controle anti-empilhamento
 - Menu principal, pausa, controles, créditos e configurações de música/sons

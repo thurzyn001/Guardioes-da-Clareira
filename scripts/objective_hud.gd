@@ -23,6 +23,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 6)
 
 	Inventory.inventory_changed.connect(refresh)
+	Inventory.important_items_changed.connect(refresh)
 	_bind_signs()
 	_bind_signs.call_deferred()
 	refresh()
@@ -31,6 +32,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if Inventory.inventory_changed.is_connected(refresh):
 		Inventory.inventory_changed.disconnect(refresh)
+	if Inventory.important_items_changed.is_connected(refresh):
+		Inventory.important_items_changed.disconnect(refresh)
 	for s in _bound_signs:
 		if is_instance_valid(s) and s.sign_read.is_connected(_on_sign_read):
 			s.sign_read.disconnect(_on_sign_read)
@@ -111,17 +114,30 @@ func _make_row_label() -> Label:
 
 
 func refresh() -> void:
-	var total_signs := 0
-	var read_signs := 0
+	var collected_letters := Inventory.get_important_items("letter")
+	var collected_ids: Dictionary = {}
+	for item in collected_letters:
+		var meta: Variant = item.get("meta", {})
+		if meta is Dictionary and meta.has("sign_id"):
+			collected_ids[String(meta["sign_id"])] = true
+
+	var read_signs := collected_letters.size()
+	var uncollected_world_signs := 0
 
 	var tree := get_tree()
 	if tree:
 		for node in tree.get_nodes_in_group("lore_signs"):
 			var sign_node := node as LoreSign
-			if sign_node and is_instance_valid(sign_node):
-				total_signs += 1
+			if sign_node and is_instance_valid(sign_node) and not sign_node.is_queued_for_deletion():
+				var sid := sign_node.sign_id
+				if collected_ids.has(sid):
+					continue
 				if sign_node.has_been_read:
 					read_signs += 1
+				else:
+					uncollected_world_signs += 1
+
+	var total_signs := read_signs + uncollected_world_signs
 
 	var first_letter_done := read_signs >= 1
 	var wood_cnt := Inventory.get_item_count("wood")

@@ -39,6 +39,12 @@ func _ready() -> void:
 	_build_threshold_warning()
 
 
+func get_lore_anchor_zones() -> Dictionary:
+	return {
+		"north_gate": to_global(Vector2(0.0, WALL_Y + 14.0)),
+	}
+
+
 func get_lore_anchor_spots() -> Array[Dictionary]:
 	var spots: Array[Dictionary] = []
 	for wx in [-416.0, -352.0, -256.0, -160.0, -64.0, 56.0, 152.0, 256.0, 352.0, 416.0]:

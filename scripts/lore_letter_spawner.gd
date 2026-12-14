@@ -28,19 +28,32 @@ func spawn_letters(container: Node2D) -> Array[Node2D]:
 		_rng.randomize()
 
 	var buckets := _collect_anchor_buckets(container)
+	var zones := _collect_anchor_zones(container)
 	for kind in buckets.keys():
 		_shuffle_array(buckets[kind])
 
 	var letters := LetterCatalog.LETTERS.duplicate(true)
 	_shuffle_array(letters)
+	# Place spatially constrained letters (e.g. exit/gate letters) first so they always
+	# get first choice among local ground, wall, tree, rock, or future prop anchors.
+	var constrained: Array = []
+	var unconstrained: Array = []
+	for letter in letters:
+		if float(letter.get("anchor_max_distance", 0.0)) > 0.0 or not (letter.get("allowed_kinds", []) as Array).is_empty():
+			constrained.append(letter)
+		else:
+			unconstrained.append(letter)
+	var ordered_letters: Array = []
+	ordered_letters.append_array(constrained)
+	ordered_letters.append_array(unconstrained)
 
 	var spawned: Array[Node2D] = []
 	var used_positions: Array[Vector2] = []
 	var used_kinds: Array[String] = []
 
-	for letter in letters:
+	for letter in ordered_letters:
 		var allowed: Array = letter.get("allowed_kinds", [])
-		var chosen := _pick_anchor_for_letter(buckets, allowed, used_positions, used_kinds)
+		var chosen := _pick_anchor_for_letter(buckets, zones, letter, allowed, used_positions, used_kinds)
 		if chosen.is_empty():
 			continue
 		var letter_node := LoreSignScript.new()
@@ -60,6 +73,20 @@ func spawn_letters(container: Node2D) -> Array[Node2D]:
 			used_kinds.append(kind)
 
 	return spawned
+
+
+func _collect_anchor_zones(container: Node2D) -> Dictionary:
+	var zones: Dictionary = {}
+	var tree := container.get_tree() if container.is_inside_tree() else get_tree()
+	if tree == null:
+		return zones
+	for provider in tree.get_nodes_in_group("lore_anchor_providers"):
+		if is_instance_valid(provider) and provider.has_method("get_lore_anchor_zones"):
+			var provided: Variant = provider.call("get_lore_anchor_zones")
+			if provided is Dictionary:
+				for k in provided.keys():
+					zones[String(k)] = provided[k]
+	return zones
 
 
 func _collect_anchor_buckets(container: Node2D) -> Dictionary:
@@ -108,16 +135,19 @@ func _sample_ground_anchors(container: Node2D) -> Array[Dictionary]:
 		if player and is_instance_valid(player):
 			player_pos = player.global_position
 
-	# Include a few atmospheric trail spots near the northern gate plus wide meadow samples
+	# Include a few atmospheric trail & gate-vicinity spots near the northern entrance
+	# plus wide meadow samples so gate-bound letters always have local ground options too.
 	var candidates: Array[Vector2] = [
 		Vector2(_rng.randf_range(-28.0, -12.0), _rng.randf_range(-370.0, -330.0)),
 		Vector2(_rng.randf_range(12.0, 28.0), _rng.randf_range(-370.0, -330.0)),
+		Vector2(_rng.randf_range(-135.0, -48.0), _rng.randf_range(-428.0, -325.0)),
+		Vector2(_rng.randf_range(48.0, 135.0), _rng.randf_range(-428.0, -325.0)),
 	]
 	for _i in range(48):
 		candidates.append(Vector2(_rng.randf_range(-390.0, 390.0), _rng.randf_range(-380.0, 390.0)))
 
 	for pos in candidates:
-		if results.size() >= 16:
+		if results.size() >= 18:
 			break
 		if pos.distance_to(player_pos) < 54.0:
 			continue
@@ -143,8 +173,22 @@ func _sample_ground_anchors(container: Node2D) -> Array[Dictionary]:
 	return results
 
 
+func _resolve_letter_zone_constraint(letter: Dictionary, zones: Dictionary) -> Dictionary:
+	var max_dist := float(letter.get("anchor_max_distance", 0.0))
+	if max_dist <= 0.0:
+		return {}
+	var zone_name := String(letter.get("anchor_zone", ""))
+	if not zone_name.is_empty() and zones.has(zone_name) and zones[zone_name] is Vector2:
+		return {"center": zones[zone_name], "max_dist": max_dist}
+	if letter.has("anchor_center") and letter["anchor_center"] is Vector2:
+		return {"center": letter["anchor_center"], "max_dist": max_dist}
+	return {}
+
+
 func _pick_anchor_for_letter(
 	buckets: Dictionary,
+	zones: Dictionary,
+	letter: Dictionary,
 	allowed_kinds: Array,
 	used_positions: Array[Vector2],
 	used_kinds: Array[String]
@@ -175,15 +219,43 @@ func _pick_anchor_for_letter(
 	ordered_kinds.append_array(unused)
 	ordered_kinds.append_array(repeated)
 
+	var zone_rule := _resolve_letter_zone_constraint(letter, zones)
+	var has_zone := not zone_rule.is_empty()
+	var zone_center: Vector2 = zone_rule.get("center", Vector2.ZERO)
+	var zone_max_dist: float = float(zone_rule.get("max_dist", INF))
+
 	for min_dist in [min_letter_spacing, 45.0, 0.0]:
 		for kind in ordered_kinds:
 			var arr: Array = buckets[kind]
 			for idx in range(arr.size()):
 				var spot: Dictionary = arr[idx]
 				var pos: Vector2 = spot.get("world_pos", Vector2.ZERO)
+				if has_zone and pos.distance_to(zone_center) > zone_max_dist:
+					continue
 				if _is_spaced_from(pos, used_positions, min_dist):
 					arr.remove_at(idx)
 					return spot
+
+	# Defensive fallback if a custom scene lacks anchors within zone_max_dist: pick closest spot to center
+	if has_zone:
+		var best_kind := ""
+		var best_idx := -1
+		var best_dist := INF
+		for kind in ordered_kinds:
+			var arr: Array = buckets[kind]
+			for idx in range(arr.size()):
+				var pos: Vector2 = (arr[idx] as Dictionary).get("world_pos", Vector2.ZERO)
+				var d := pos.distance_to(zone_center)
+				if d < best_dist:
+					best_dist = d
+					best_kind = kind
+					best_idx = idx
+		if best_idx >= 0:
+			var arr: Array = buckets[best_kind]
+			var chosen: Dictionary = arr[best_idx]
+			arr.remove_at(best_idx)
+			return chosen
+
 	return {}
 
 

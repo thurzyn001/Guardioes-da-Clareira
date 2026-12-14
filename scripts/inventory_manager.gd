@@ -4,12 +4,14 @@ extends Node
 signal inventory_changed
 signal selected_slot_changed(slot_index: int)
 signal inventory_toggled(is_open: bool)
+signal important_items_changed
 
 const HOTBAR_SIZE := 6
 const TOTAL_SLOTS := 18
 
 var _registry: Dictionary = {}
 var slots: Array[Dictionary] = []
+var important_items: Array[Dictionary] = []
 var selected_hotbar_index: int = 0
 var is_inventory_open: bool = false
 
@@ -25,12 +27,14 @@ func reset_to_default() -> void:
 	slots.resize(TOTAL_SLOTS)
 	for i in range(TOTAL_SLOTS):
 		slots[i] = {}
+	important_items.clear()
 
 	add_item("stone_sword", 1)
 	add_item("stone_pickaxe", 1)
 	add_item("stone_axe", 1)
 	selected_slot_changed.emit(selected_hotbar_index)
 	inventory_toggled.emit(false)
+	important_items_changed.emit()
 
 
 func _register_default_items() -> void:
@@ -39,6 +43,7 @@ func _register_default_items() -> void:
 	_register("stone_axe", "Machado de Pedra", "Corta apenas árvores.", "res://assets/sprites/items/stone_axe.png", true, "axe", 0, "tree", 2, 1)
 	_register("wood", "Madeira", "Recurso obtido ao cortar árvores.", "res://assets/sprites/items/wood.png", false, "", 0, "", 0, 99)
 	_register("stone", "Pedra", "Recurso obtido ao quebrar rochas.", "res://assets/sprites/items/stone.png", false, "", 0, "", 0, 99)
+	_register("lore_letter", "Carta Deixada", "Registro poético deixado pelos vigias da clareira.", "res://assets/sprites/lore_letter.png", false, "", 0, "", 0, 1)
 
 
 func _register(
@@ -199,3 +204,105 @@ func move_or_swap_slot(from_index: int, to_index: int) -> void:
 	inventory_changed.emit()
 	if from_index == selected_hotbar_index or to_index == selected_hotbar_index:
 		selected_slot_changed.emit(selected_hotbar_index)
+
+
+func add_important_item(entry: Dictionary) -> bool:
+	var entry_id := String(entry.get("id", "")).strip_edges()
+	if entry_id.is_empty():
+		return false
+
+	var base_item_id := String(entry.get("item_id", ""))
+	var base_data := get_item_data(base_item_id) if not base_item_id.is_empty() else null
+	var body_text := String(entry.get("body", ""))
+	var raw_meta: Variant = entry.get("meta", {})
+	var meta_copy: Dictionary = raw_meta.duplicate(true) if raw_meta is Dictionary else {}
+
+	var normalized := {
+		"id": entry_id,
+		"item_id": base_item_id,
+		"category": String(entry.get("category", "key_item")),
+		"title": String(entry.get("title", base_data.display_name if base_data else "Item Importante")),
+		"subtitle": String(entry.get("subtitle", "")),
+		"body": body_text,
+		"icon_path": String(entry.get("icon_path", "")),
+		"readable": bool(entry.get("readable", not body_text.is_empty())),
+		"meta": meta_copy,
+	}
+
+	for idx in range(important_items.size()):
+		if String(important_items[idx].get("id", "")) == entry_id:
+			var existing := important_items[idx]
+			var updated := false
+			for field in ["title", "subtitle", "body", "icon_path"]:
+				if String(existing.get(field, "")).is_empty() and not String(normalized[field]).is_empty():
+					existing[field] = normalized[field]
+					updated = true
+			if updated:
+				important_items_changed.emit()
+			return false
+
+	important_items.append(normalized)
+	important_items_changed.emit()
+	return true
+
+
+func add_important_letter(
+	letter_id: String,
+	title: String,
+	body: String,
+	subtitle: String = "",
+	anchor_kind: String = "ground"
+) -> bool:
+	var clean_id := letter_id.strip_edges()
+	if clean_id.is_empty():
+		return false
+	return add_important_item({
+		"id": "letter_" + clean_id,
+		"item_id": "lore_letter",
+		"category": "letter",
+		"title": title.trim_suffix(":"),
+		"subtitle": subtitle,
+		"body": body,
+		"icon_path": "res://assets/sprites/lore_letter.png",
+		"readable": true,
+		"meta": {
+			"sign_id": clean_id,
+			"anchor_kind": anchor_kind,
+		},
+	})
+
+
+func has_important_item(entry_id: String) -> bool:
+	for item in important_items:
+		if String(item.get("id", "")) == entry_id:
+			return true
+	return false
+
+
+func has_important_letter(letter_id: String) -> bool:
+	return has_important_item("letter_" + letter_id.strip_edges())
+
+
+func get_important_item(entry_id: String) -> Dictionary:
+	for item in important_items:
+		if String(item.get("id", "")) == entry_id:
+			return item.duplicate(true)
+	return {}
+
+
+func get_important_items(category_filter: String = "") -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for item in important_items:
+		if category_filter.is_empty() or String(item.get("category", "")) == category_filter:
+			result.append(item.duplicate(true))
+	return result
+
+
+func get_important_item_count(category_filter: String = "") -> int:
+	if category_filter.is_empty():
+		return important_items.size()
+	var count := 0
+	for item in important_items:
+		if String(item.get("category", "")) == category_filter:
+			count += 1
+	return count

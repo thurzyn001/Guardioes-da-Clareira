@@ -2,20 +2,37 @@ extends CanvasLayer
 ## Cozy HUD with bottom hotbar, E-toggled inventory panel, Primeiros Passos tracker, and Pause controller.
 
 const SLOT_SIZE := Vector2(24, 24)
-const INV_CONTENT_WIDTH := 162.0
+const INV_CONTENT_WIDTH := 228.0
 const PauseCtrl := preload("res://scripts/pause_menu_controller.gd")
 const ObjHud := preload("res://scripts/objective_hud.gd")
+const ReaderModalScript := preload("res://scripts/lore_reader_modal.gd")
+const LocatorHudScript := preload("res://scripts/lore_locator_hud.gd")
+const DEFAULT_LETTER_ICON := preload("res://assets/sprites/lore_letter.png")
 
 var _hotbar_buttons: Array[InventorySlotButton] = []
 var _inv_buttons: Array[InventorySlotButton] = []
 var _move_source_index: int = -1
+var _active_tab: String = "backpack"
+var _selected_important_id: String = ""
 
 var _hotbar_box: HBoxContainer
 var _equipped_label: Label
 var _inventory_panel: PanelContainer
+var _tab_backpack_btn: Button
+var _tab_important_btn: Button
+var _backpack_section: VBoxContainer
+var _important_section: VBoxContainer
+var _imp_summary_lbl: Label
+var _imp_list: VBoxContainer
+var _imp_empty_lbl: Label
+var _imp_detail_title: Label
+var _imp_detail_sub: Label
+var _imp_reread_btn: Button
 var _pause_controller: PauseCtrl
 var _objective_hud: ObjHud
 var _dev_music_panel: DevMusicPanel
+var _letter_reader: LoreReaderModal
+var _lore_locator: LoreLocatorHud
 var _inv_grid: GridContainer
 var _detail_name: Label
 var _detail_desc: Label
@@ -23,6 +40,8 @@ var _detail_desc: Label
 var _style_normal: StyleBoxFlat
 var _style_selected: StyleBoxFlat
 var _style_move: StyleBoxFlat
+var _tab_active_style: StyleBoxFlat
+var _tab_idle_style: StyleBoxFlat
 
 
 func _ready() -> void:
@@ -34,8 +53,10 @@ func _ready() -> void:
 	Inventory.inventory_changed.connect(_refresh_all)
 	Inventory.selected_slot_changed.connect(_on_selected_changed)
 	Inventory.inventory_toggled.connect(_on_inventory_toggled)
+	Inventory.important_items_changed.connect(_refresh_important_items)
 
 	_refresh_all()
+	_refresh_important_items()
 	_on_inventory_toggled(Inventory.is_inventory_open)
 
 
@@ -46,13 +67,50 @@ func _exit_tree() -> void:
 		Inventory.selected_slot_changed.disconnect(_on_selected_changed)
 	if Inventory.inventory_toggled.is_connected(_on_inventory_toggled):
 		Inventory.inventory_toggled.disconnect(_on_inventory_toggled)
+	if Inventory.important_items_changed.is_connected(_refresh_important_items):
+		Inventory.important_items_changed.disconnect(_refresh_important_items)
 
 
 func is_cursor_ui_open() -> bool:
-	return Inventory.is_inventory_open or get_tree().paused or (_dev_music_panel != null and _dev_music_panel.visible)
+	var reader_open := _letter_reader != null and _letter_reader.is_open()
+	return Inventory.is_inventory_open or get_tree().paused or reader_open or (_dev_music_panel != null and _dev_music_panel.visible)
+
+
+func get_active_tab() -> String:
+	return _active_tab
+
+
+func set_inventory_tab(tab_name: String) -> void:
+	var normalized := "important" if tab_name == "important" else "backpack"
+	_active_tab = normalized
+	_move_source_index = -1
+	if _backpack_section:
+		_backpack_section.visible = (normalized == "backpack")
+	if _important_section:
+		_important_section.visible = (normalized == "important")
+	_apply_tab_styles()
+	if normalized == "important":
+		_refresh_important_items()
+	else:
+		_update_detail_text(Inventory.selected_hotbar_index)
+		_refresh_all()
+
+
+func open_important_items_tab() -> void:
+	if not Inventory.is_inventory_open:
+		Inventory.toggle_inventory(1)
+	set_inventory_tab("important")
+
+
+func get_inventory_panel_min_size() -> Vector2:
+	if _inventory_panel:
+		return _inventory_panel.get_combined_minimum_size()
+	return Vector2.ZERO
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _letter_reader and _letter_reader.is_open():
+		return
 	var player := get_tree().get_first_node_in_group("player")
 	if player and player.get("is_reading_sign"):
 		return
@@ -124,6 +182,17 @@ func _create_styles() -> void:
 	_style_move.border_color = Color(0.62, 0.92, 0.96, 1.0)
 	_style_move.set_border_width_all(2)
 
+	_tab_idle_style = StyleBoxFlat.new()
+	_tab_idle_style.bg_color = Color(0.24, 0.17, 0.21, 0.92)
+	_tab_idle_style.border_color = Color(0.50, 0.37, 0.39, 1.0)
+	_tab_idle_style.set_border_width_all(1)
+	_tab_idle_style.set_corner_radius_all(3)
+
+	_tab_active_style = _tab_idle_style.duplicate()
+	_tab_active_style.bg_color = Color(0.38, 0.27, 0.23, 1.0)
+	_tab_active_style.border_color = Color(1.0, 0.85, 0.45, 1.0)
+	_tab_active_style.set_border_width_all(2)
+
 
 func _build_ui() -> void:
 	var root := Control.new()
@@ -180,18 +249,37 @@ func _build_ui() -> void:
 	inv_vbox.add_theme_constant_override("separation", 5)
 	_inventory_panel.add_child(inv_vbox)
 
-	var title := Label.new()
-	title.text = "Inventário  (E para fechar)"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 10)
-	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.78, 1.0))
-	inv_vbox.add_child(title)
+	# Tab Switcher Row + Close button
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 4)
+	inv_vbox.add_child(tab_row)
+
+	_tab_backpack_btn = _make_tab_button("Mochila", set_inventory_tab.bind("backpack"), 82.0)
+	tab_row.add_child(_tab_backpack_btn)
+
+	_tab_important_btn = _make_tab_button("Importantes (0)", set_inventory_tab.bind("important"), 118.0)
+	_tab_important_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_row.add_child(_tab_important_btn)
+
+	var close_inv_btn := SettingsPanels.make_button("X", func() -> void:
+		Inventory.toggle_inventory(0)
+	, 18.0, 16.0, 8)
+	close_inv_btn.focus_mode = Control.FOCUS_NONE
+	tab_row.add_child(close_inv_btn)
+
+	# Section 1: Mochila (Hotbar + Backpack Slots)
+	_backpack_section = VBoxContainer.new()
+	_backpack_section.add_theme_constant_override("separation", 5)
+	inv_vbox.add_child(_backpack_section)
+
+	var grid_center := CenterContainer.new()
+	_backpack_section.add_child(grid_center)
 
 	_inv_grid = GridContainer.new()
 	_inv_grid.columns = Inventory.HOTBAR_SIZE
 	_inv_grid.add_theme_constant_override("h_separation", 3)
 	_inv_grid.add_theme_constant_override("v_separation", 3)
-	inv_vbox.add_child(_inv_grid)
+	grid_center.add_child(_inv_grid)
 
 	for i in range(Inventory.TOTAL_SLOTS):
 		var btn := _create_slot_button(i, false)
@@ -203,14 +291,90 @@ func _build_ui() -> void:
 	_detail_name.clip_text = true
 	_detail_name.add_theme_font_size_override("font_size", 9)
 	_detail_name.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55, 1.0))
-	inv_vbox.add_child(_detail_name)
+	_backpack_section.add_child(_detail_name)
 
 	_detail_desc = Label.new()
 	_detail_desc.custom_minimum_size = Vector2(INV_CONTENT_WIDTH, 22)
 	_detail_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_desc.add_theme_font_size_override("font_size", 7)
 	_detail_desc.add_theme_color_override("font_color", Color(0.92, 0.89, 0.86, 1.0))
-	inv_vbox.add_child(_detail_desc)
+	_backpack_section.add_child(_detail_desc)
+
+	# Section 2: Itens Importantes (Cartas, Chaves, Relíquias)
+	_important_section = VBoxContainer.new()
+	_important_section.add_theme_constant_override("separation", 4)
+	_important_section.visible = false
+	inv_vbox.add_child(_important_section)
+
+	_imp_summary_lbl = Label.new()
+	_imp_summary_lbl.add_theme_font_size_override("font_size", 7)
+	_imp_summary_lbl.add_theme_color_override("font_color", Color(0.88, 0.80, 0.68, 0.95))
+	_important_section.add_child(_imp_summary_lbl)
+
+	var imp_scroll := ScrollContainer.new()
+	imp_scroll.custom_minimum_size = Vector2(INV_CONTENT_WIDTH, 76)
+	imp_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	imp_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_important_section.add_child(imp_scroll)
+
+	_imp_list = VBoxContainer.new()
+	_imp_list.custom_minimum_size = Vector2(INV_CONTENT_WIDTH - 8.0, 0)
+	_imp_list.add_theme_constant_override("separation", 3)
+	imp_scroll.add_child(_imp_list)
+
+	_imp_empty_lbl = Label.new()
+	_imp_empty_lbl.text = "Nenhum item importante guardado ainda.\nLeia as cartas pela clareira para guardá-las aqui."
+	_imp_empty_lbl.custom_minimum_size = Vector2(INV_CONTENT_WIDTH - 12.0, 64)
+	_imp_empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_imp_empty_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_imp_empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_imp_empty_lbl.add_theme_font_size_override("font_size", 7)
+	_imp_empty_lbl.add_theme_color_override("font_color", Color(0.80, 0.75, 0.70, 0.88))
+	_imp_list.add_child(_imp_empty_lbl)
+
+	var imp_detail_box := PanelContainer.new()
+	var imp_sb := StyleBoxFlat.new()
+	imp_sb.bg_color = Color(0.14, 0.10, 0.13, 0.88)
+	imp_sb.border_color = Color(0.49, 0.36, 0.38, 0.95)
+	imp_sb.set_border_width_all(1)
+	imp_sb.set_corner_radius_all(3)
+	imp_sb.set_content_margin_all(5)
+	imp_detail_box.add_theme_stylebox_override("panel", imp_sb)
+	_important_section.add_child(imp_detail_box)
+
+	var imp_detail_row := HBoxContainer.new()
+	imp_detail_row.add_theme_constant_override("separation", 6)
+	imp_detail_box.add_child(imp_detail_row)
+
+	var imp_detail_text := VBoxContainer.new()
+	imp_detail_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	imp_detail_text.add_theme_constant_override("separation", 1)
+	imp_detail_row.add_child(imp_detail_text)
+
+	_imp_detail_title = Label.new()
+	_imp_detail_title.clip_text = true
+	_imp_detail_title.add_theme_font_size_override("font_size", 8)
+	_imp_detail_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55, 1.0))
+	imp_detail_text.add_child(_imp_detail_title)
+
+	_imp_detail_sub = Label.new()
+	_imp_detail_sub.custom_minimum_size = Vector2(126, 20)
+	_imp_detail_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_imp_detail_sub.add_theme_font_size_override("font_size", 7)
+	_imp_detail_sub.add_theme_color_override("font_color", Color(0.90, 0.86, 0.80, 0.95))
+	imp_detail_text.add_child(_imp_detail_sub)
+
+	_imp_reread_btn = SettingsPanels.make_button("Reler", _on_reread_pressed, 54.0, 18.0, 8)
+	_imp_reread_btn.focus_mode = Control.FOCUS_NONE
+	_imp_reread_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	imp_detail_row.add_child(_imp_reread_btn)
+
+	_lore_locator = LocatorHudScript.new()
+	add_child(_lore_locator)
+
+	_letter_reader = ReaderModalScript.new()
+	_letter_reader.active_entry_changed.connect(_on_reader_entry_changed)
+	add_child(_letter_reader)
 
 	_objective_hud = ObjHud.new()
 	root.add_child(_objective_hud)
@@ -225,12 +389,197 @@ func _build_ui() -> void:
 	_dev_music_panel = DevMusicPanel.new()
 	root.add_child(_dev_music_panel)
 
+	_apply_tab_styles()
+
 
 func _on_pause_toggled(is_paused: bool) -> void:
-	if is_paused and _dev_music_panel and _dev_music_panel.visible:
-		_dev_music_panel.close_panel()
+	if is_paused:
+		if _letter_reader and _letter_reader.is_open():
+			_letter_reader.close()
+		if _dev_music_panel and _dev_music_panel.visible:
+			_dev_music_panel.close_panel()
 	if _objective_hud:
 		_objective_hud.set_externally_hidden(is_paused or Inventory.is_inventory_open)
+
+
+func _make_tab_button(label_text: String, callback: Callable, width: float) -> Button:
+	var btn := Button.new()
+	btn.text = label_text
+	btn.custom_minimum_size = Vector2(width, 16.0)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.add_theme_font_size_override("font_size", 8)
+	btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88, 1.0))
+	btn.pressed.connect(func() -> void:
+		AudioManager.play_sfx("inv_move", 0.05, -4.0)
+		callback.call()
+	)
+	return btn
+
+
+func _apply_tab_styles() -> void:
+	if _tab_backpack_btn:
+		var s := _tab_active_style if _active_tab == "backpack" else _tab_idle_style
+		_tab_backpack_btn.add_theme_stylebox_override("normal", s)
+		_tab_backpack_btn.add_theme_stylebox_override("hover", _tab_active_style)
+		_tab_backpack_btn.add_theme_stylebox_override("pressed", _tab_active_style)
+	if _tab_important_btn:
+		var s2 := _tab_active_style if _active_tab == "important" else _tab_idle_style
+		_tab_important_btn.add_theme_stylebox_override("normal", s2)
+		_tab_important_btn.add_theme_stylebox_override("hover", _tab_active_style)
+		_tab_important_btn.add_theme_stylebox_override("pressed", _tab_active_style)
+
+
+func _refresh_important_items() -> void:
+	var items := Inventory.get_important_items()
+	var letter_count := Inventory.get_important_item_count("letter")
+	if _tab_important_btn:
+		_tab_important_btn.text = "Importantes (%d)" % items.size()
+	if _imp_summary_lbl:
+		_imp_summary_lbl.text = "Cartas e Itens-Chave  •  %d cartas guardadas" % letter_count
+
+	if _imp_list == null:
+		return
+
+	for child in _imp_list.get_children():
+		if child != _imp_empty_lbl:
+			child.queue_free()
+
+	_imp_empty_lbl.visible = items.is_empty()
+	if items.is_empty():
+		_selected_important_id = ""
+		_update_important_detail(null)
+		return
+
+	var has_selected := false
+	for item in items:
+		if String(item.get("id", "")) == _selected_important_id:
+			has_selected = true
+			break
+	if not has_selected:
+		_selected_important_id = String(items[0].get("id", ""))
+
+	for item in items:
+		var row_btn := _create_important_row(item)
+		_imp_list.add_child(row_btn)
+
+	_update_important_detail(Inventory.get_important_item(_selected_important_id))
+
+
+func _create_important_row(entry: Dictionary) -> Button:
+	var entry_id := String(entry.get("id", ""))
+	var is_sel := entry_id == _selected_important_id
+	var is_readable := bool(entry.get("readable", false))
+
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(INV_CONTENT_WIDTH - 10.0, 20.0)
+	btn.focus_mode = Control.FOCUS_NONE
+	var sb := _style_selected if is_sel else _style_normal
+	btn.add_theme_stylebox_override("normal", sb)
+	btn.add_theme_stylebox_override("hover", _style_selected)
+	btn.add_theme_stylebox_override("pressed", _style_selected)
+	btn.pressed.connect(_on_important_row_pressed.bind(entry_id))
+
+	var hbox := HBoxContainer.new()
+	hbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hbox.offset_left = 4
+	hbox.offset_right = -4
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 5)
+	btn.add_child(hbox)
+
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(14, 14)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon_path := String(entry.get("icon_path", ""))
+	if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
+		icon.texture = load(icon_path)
+	else:
+		var item_data := Inventory.get_item_data(String(entry.get("item_id", "")))
+		icon.texture = item_data.icon if item_data and item_data.icon else DEFAULT_LETTER_ICON
+	hbox.add_child(icon)
+
+	var title_lbl := Label.new()
+	title_lbl.text = String(entry.get("title", "Item"))
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_lbl.clip_text = true
+	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_lbl.add_theme_font_size_override("font_size", 8)
+	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88, 1.0))
+	hbox.add_child(title_lbl)
+
+	var tag_lbl := Label.new()
+	tag_lbl.text = "Ler >" if is_readable else "Chave"
+	tag_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag_lbl.add_theme_font_size_override("font_size", 7)
+	tag_lbl.add_theme_color_override(
+		"font_color",
+		Color(1.0, 0.87, 0.48, 1.0) if is_readable else Color(0.75, 0.84, 0.92, 0.95)
+	)
+	hbox.add_child(tag_lbl)
+
+	return btn
+
+
+func _on_important_row_pressed(entry_id: String) -> void:
+	var already_selected := _selected_important_id == entry_id
+	_selected_important_id = entry_id
+	AudioManager.play_sfx("inv_move", 0.05, -4.0)
+	_refresh_important_items()
+	if already_selected:
+		var entry := Inventory.get_important_item(entry_id)
+		if bool(entry.get("readable", false)):
+			reread_important_item(entry_id)
+
+
+func _on_reread_pressed() -> void:
+	if not _selected_important_id.is_empty():
+		reread_important_item(_selected_important_id)
+
+
+func reread_important_item(entry_id: String) -> void:
+	if _letter_reader == null:
+		return
+	var all_items := Inventory.get_important_items()
+	var readable_entries: Array[Dictionary] = []
+	var target_idx := 0
+	for item in all_items:
+		if bool(item.get("readable", false)):
+			if String(item.get("id", "")) == entry_id:
+				target_idx = readable_entries.size()
+			readable_entries.append(item)
+	if readable_entries.is_empty():
+		return
+	_selected_important_id = entry_id
+	_letter_reader.open_collection(readable_entries, target_idx, true)
+
+
+func _on_reader_entry_changed(entry_id: String) -> void:
+	if Inventory.has_important_item(entry_id):
+		_selected_important_id = entry_id
+		if _active_tab == "important":
+			_refresh_important_items()
+
+
+func _update_important_detail(entry: Variant) -> void:
+	if not (entry is Dictionary) or (entry as Dictionary).is_empty():
+		_imp_detail_title.text = "Nenhum item selecionado"
+		_imp_detail_sub.text = "Cartas e relíquias encontradas aparecem aqui."
+		_imp_reread_btn.visible = false
+		return
+
+	var d := entry as Dictionary
+	_imp_detail_title.text = String(d.get("title", "Item Importante"))
+	var sub := String(d.get("subtitle", ""))
+	if sub.is_empty():
+		sub = String(d.get("body", ""))
+	_imp_detail_sub.text = sub
+	var can_read := bool(d.get("readable", false))
+	_imp_reread_btn.visible = can_read
+	_imp_reread_btn.text = "Reler" if String(d.get("category", "")) == "letter" else "Ler"
 
 
 func _make_panel(bg: Color, border: Color) -> PanelContainer:
@@ -334,7 +683,13 @@ func _on_inventory_toggled(is_open: bool) -> void:
 	if is_open:
 		if _dev_music_panel and _dev_music_panel.visible:
 			_dev_music_panel.close_panel()
-		_update_detail_text(Inventory.selected_hotbar_index)
+		if _active_tab == "important":
+			_refresh_important_items()
+		else:
+			_update_detail_text(Inventory.selected_hotbar_index)
+	else:
+		if _letter_reader and _letter_reader.is_open():
+			_letter_reader.close()
 	if _objective_hud:
 		_objective_hud.set_externally_hidden(is_open or get_tree().paused)
 	_refresh_all()

@@ -14,6 +14,9 @@ const LETTERS := [
 		"id": "north_gate",
 		"title": "Carta do Portão",
 		"allowed_kinds": [],
+		"anchor_zone": "north_gate",
+		"anchor_center": Vector2(0.0, -440.0),
+		"anchor_max_distance": 175.0,
 		"poem": "\"Além deste muro de pedra e de musgo,\nos altos pinheiros escondem o breu.\nMil olhos amarelos vigiam no escuro\no menor descuido de quem se perdeu.\n\nAs luzes no muro seguram o que espreita,\nmantendo a clareira em paz e segurança.\nJamais entre aí sem levar uma luz —\nquem vai no escuro não volta à bonança.\"",
 	},
 	{

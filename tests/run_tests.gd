@@ -34,6 +34,7 @@ func _run_all() -> void:
 	await _test_player_action_regression()
 	await _test_main_menu_and_resolutions()
 	await _test_future_letter_anchor_extensibility()
+	await _test_lore_reader_and_locator()
 	await _test_full_e2e_gameplay_flow()
 
 	print("Total checks: %d | Failures: %d" % [_checks_run, _failures.size()])
@@ -47,7 +48,7 @@ func _run_all() -> void:
 
 
 func _test_inventory_and_stacking() -> void:
-	print("[1/6] Testing Inventory & Stacking...")
+	print("[1/7] Testing Inventory & Stacking...")
 	_inv.reset_to_default()
 	_assert_eq(_inv.HOTBAR_SIZE, 6, "Hotbar size should be 6")
 	_assert_eq(_inv.TOTAL_SLOTS, 18, "Total inventory slots should be 18")
@@ -96,11 +97,32 @@ func _test_inventory_and_stacking() -> void:
 	_assert_eq(full_rem, 7, "Full inventory leaves exact remainder 7")
 	_assert_true(not _inv.has_space_for("stone", 1), "has_space_for returns false when completely full")
 	_assert_true(not _inv.has_space_for("wood", 1), "has_space_for returns false for another item when full")
+
+	# Important Items storage (separate from 18 backpack/hotbar slots, extensible & deduplicated)
+	_assert_true(_inv.get_item_data("lore_letter") != null, "lore_letter item registered in Inventory")
+	var added_l1: bool = _inv.add_important_letter("test_letter", "Carta de Teste:", "Verso 1\nVerso 2", "Encontrada no muro", "wall")
+	var dup_l1: bool = _inv.add_important_letter("test_letter", "Carta de Teste:", "Verso 1\nVerso 2", "Encontrada no muro", "wall")
+	var added_key: bool = _inv.add_important_item({
+		"id": "ancient_key",
+		"category": "key_item",
+		"title": "Chave Antiga",
+		"subtitle": "Abre o portão do bosque",
+		"body": "Uma chave coberta de musgo.",
+		"readable": false,
+	})
+	_assert_true(added_l1 and not dup_l1, "add_important_letter deduplicates repeated entries")
+	_assert_true(added_key, "Generic future important items can be stored alongside letters")
+	_assert_eq(_inv.get_important_item_count(), 2, "Total Important Items count equals 2")
+	_assert_eq(_inv.get_important_item_count("letter"), 1, "Letter filter count equals 1")
+	_assert_true(_inv.has_important_letter("test_letter") and _inv.has_important_item("ancient_key"), "Important Item lookup works for letters and key items")
+	_assert_eq(_inv.get_item_count("stone"), 15 * 99, "Important Items do not consume the 18 normal inventory slots")
+
 	_inv.reset_to_default()
+	_assert_eq(_inv.get_important_item_count(), 0, "reset_to_default clears Important Items")
 
 
 func _test_player_components() -> void:
-	print("[2/6] Testing Player Components...")
+	print("[2/7] Testing Player Components...")
 	var stamina_script: GDScript = load("res://scripts/player_stamina.gd")
 	var movement_script: GDScript = load("res://scripts/player_movement.gd")
 
@@ -129,7 +151,7 @@ func _test_player_components() -> void:
 
 
 func _test_player_action_regression() -> void:
-	print("[3/6] Testing Player Action Soft-Lock & State Regressions...")
+	print("[3/7] Testing Player Action Soft-Lock & State Regressions...")
 	var anim_script: GDScript = load("res://scripts/player_animator.gd")
 	_inv.reset_to_default()
 	var player_scene: PackedScene = load("res://scenes/player.tscn")
@@ -168,7 +190,7 @@ func _test_player_action_regression() -> void:
 
 
 func _test_main_menu_and_resolutions() -> void:
-	print("[4/6] Testing Main Menu & Multi-Resolution Layout...")
+	print("[4/7] Testing Main Menu & Multi-Resolution Layout...")
 	var menu_scene: PackedScene = load("res://scenes/main_menu.tscn")
 	var menu := menu_scene.instantiate()
 	root.add_child(menu)
@@ -212,7 +234,7 @@ func _test_main_menu_and_resolutions() -> void:
 
 
 func _test_future_letter_anchor_extensibility() -> void:
-	print("[5/6] Testing Extensible LoreLetterSpawner (Future Locations & Resources)...")
+	print("[5/7] Testing Extensible LoreLetterSpawner (Future Locations & Resources)...")
 	var spawner_script: GDScript = load("res://scripts/lore_letter_spawner.gd")
 	var mock_world := Node2D.new()
 	root.add_child(mock_world)
@@ -246,12 +268,115 @@ func _test_future_letter_anchor_extensibility() -> void:
 		await process_frame
 		_assert_true(is_instance_valid(c_letter) and c_letter.get("anchor_kind") == "ground", "Letter detaches safely to ground when future host leaves tree")
 
-	mock_world.queue_free()
+	# Multi-seed locality test for north_gate (wall/tree/rock/ground near forest entrance only)
+	root.remove_child(mock_world)
+	mock_world.free()
+
+	var zone_world := Node2D.new()
+	root.add_child(zone_world)
+	var gate_provider := _MockGateZoneProvider.new()
+	gate_provider.add_to_group("lore_anchor_providers")
+	zone_world.add_child(gate_provider)
+	var gate_tree := _MockFutureCrystal.new()
+	gate_tree.position = Vector2(-72.0, -370.0)
+	gate_tree.add_to_group("lore_anchor_hosts")
+	zone_world.add_child(gate_tree)
+
+	var north_gate_kinds: Dictionary = {}
+	for seed_val in range(100, 120):
+		var z_container := Node2D.new()
+		zone_world.add_child(z_container)
+		var z_spawner: Node = spawner_script.new()
+		z_spawner.fixed_seed = seed_val
+		z_container.add_child(z_spawner)
+		var z_letters: Array = z_spawner.spawn_letters(z_container)
+		for l in z_letters:
+			if String(l.get("sign_id")) == "north_gate":
+				var dist: float = (l as Node2D).global_position.distance_to(Vector2(0.0, -440.0))
+				_assert_true(dist <= 175.0, "Seed %d: north_gate spawns within 175px of forest entrance (dist=%.1f)" % [seed_val, dist])
+				north_gate_kinds[String(l.get("anchor_kind"))] = true
+		zone_world.remove_child(z_container)
+		z_container.free()
+	_assert_true(north_gate_kinds.size() >= 3, "north_gate rotates across multiple surface kinds near gate (got %s)" % str(north_gate_kinds.keys()))
+
+	root.remove_child(zone_world)
+	zone_world.free()
+	await process_frame
+
+
+func _test_lore_reader_and_locator() -> void:
+	print("[6/7] Testing LoreReaderModal Sizing & LoreLocatorHud Proximity Arrows...")
+	_inv.reset_to_default()
+	var reader_script: GDScript = load("res://scripts/lore_reader_modal.gd")
+	var locator_script: GDScript = load("res://scripts/lore_locator_hud.gd")
+	var lore_sign_script: GDScript = load("res://scripts/lore_sign.gd")
+
+	var test_world := Node2D.new()
+	root.add_child(test_world)
+
+	var reader: CanvasLayer = reader_script.new()
+	test_world.add_child(reader)
+
+	var locator: CanvasLayer = locator_script.new()
+	test_world.add_child(locator)
+
+	var mock_player := Node2D.new()
+	mock_player.position = Vector2.ZERO
+	mock_player.add_to_group("player")
+	test_world.add_child(mock_player)
+
+	var mock_sign: Node2D = lore_sign_script.new()
+	mock_sign.setup("locator_test", "Carta de Teste:", "Linha 1\nLinha 2\nLinha 3\nLinha 4\n\nLinha 5\nLinha 6\nLinha 7\nLinha 8", "Encontrada no chão")
+	mock_sign.position = Vector2(240.0, 0.0) # Far outside detect_radius (165)
+	test_world.add_child(mock_sign)
+	await process_frame
+
+	var min_sz: Vector2 = reader.get_panel_min_size()
+	_assert_true(min_sz.x <= 450.0 and min_sz.y <= 255.0, "LoreReaderModal fits cleanly within 480x270 viewport (min=%s)" % str(min_sz))
+	_assert_true(reader._scroll.custom_minimum_size.y >= 130.0, "LoreReaderModal reading area tall enough for full 8-line poem without scrolling")
+
+	reader.open_collection([
+		{"id": "a", "title": "Carta A", "subtitle": "No chão", "body": "Poema A", "readable": true},
+		{"id": "b", "title": "Carta B", "subtitle": "No muro", "body": "Poema B", "readable": true},
+	], 0, true)
+	_assert_true(reader.is_open() and not reader.is_typing(), "LoreReaderModal opens collection in instant re-read mode")
+	_assert_eq(reader.get_current_entry_id(), "a", "LoreReaderModal starts on first entry")
+	reader.step_entry(1)
+	_assert_eq(reader.get_current_entry_id(), "b", "LoreReaderModal steps forward to next entry")
+	var esc_reader := InputEventAction.new()
+	esc_reader.action = &"ui_cancel"
+	esc_reader.pressed = true
+	reader._unhandled_input(esc_reader)
+	_assert_true(not reader.is_open(), "Esc closes LoreReaderModal")
+
+	# Locator distance rules: far -> hidden, near -> points right, touching -> hidden, read -> hidden
+	locator.refresh_arrows()
+	_assert_eq(locator.active_arrows.size(), 0, "LoreLocatorHud hides arrows outside detect_radius")
+
+	mock_sign.position = Vector2(100.0, 0.0)
+	locator.refresh_arrows()
+	_assert_eq(locator.active_arrows.size(), 1, "LoreLocatorHud activates arrow when player enters detect_radius")
+	if locator.active_arrows.size() == 1:
+		var arrow: Dictionary = locator.active_arrows[0]
+		_assert_true((arrow["dir_screen"] as Vector2).x > 0.90, "LoreLocatorHud arrow points accurately toward east letter")
+		_assert_true(float(arrow["alpha"]) > 0.8, "LoreLocatorHud arrow has crisp alpha inside radius")
+
+	mock_sign.position = Vector2(10.0, 0.0)
+	locator.refresh_arrows()
+	_assert_eq(locator.active_arrows.size(), 0, "LoreLocatorHud hides arrow below close_hide_radius where prompt appears")
+
+	mock_sign.position = Vector2(95.0, 0.0)
+	mock_sign.has_been_read = true
+	locator.refresh_arrows()
+	_assert_eq(locator.active_arrows.size(), 0, "LoreLocatorHud stops pointing once letter is read/collected")
+
+	root.remove_child(test_world)
+	test_world.free()
 	await process_frame
 
 
 func _test_full_e2e_gameplay_flow() -> void:
-	print("[6/6] Testing Full End-to-End Flow (Main -> Harvest -> Pickup -> Poems/Letters -> UI -> Pause)...")
+	print("[7/7] Testing Full End-to-End Flow (Main -> Harvest -> Collect Letters -> Important Tab -> Pause)...")
 	_inv.reset_to_default()
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	var pickup_scene: PackedScene = load("res://scenes/pickup.tscn")
@@ -272,6 +397,9 @@ func _test_full_e2e_gameplay_flow() -> void:
 		var k := String(s.get("anchor_kind"))
 		if not kinds_seen.has(k):
 			kinds_seen.append(k)
+		if String(s.get("sign_id")) == "north_gate":
+			var gate_dist: float = (s as Node2D).global_position.distance_to(Vector2(0.0, -440.0))
+			_assert_true(gate_dist <= 175.0, "In Main: north_gate spawns near northern forest entrance (dist=%.1f)" % gate_dist)
 		var lines := String(s.get("lore_text")).split("\n")
 		_assert_true(lines.size() >= 8, "Letter %s is a 2-stanza poem (%d lines)" % [str(s.get("sign_id")), lines.size()])
 		_assert_true(not String(s.get("place_hint")).is_empty(), "Letter %s has discovery place_hint" % str(s.get("sign_id")))
@@ -372,20 +500,50 @@ func _test_full_e2e_gameplay_flow() -> void:
 	p_node.queue_free()
 	_inv.reset_to_default()
 
-	# Read all 4 letters + gather >=6 wood & stone and verify ObjectiveHud completion
+	var inv_ui := get_first_node_in_group("inventory_ui")
+	_assert_true(inv_ui != null, "InventoryUI in group")
+
+	# Verify locator points when player stands near an unread letter in Main
+	var first_unread: Node2D = signs[0] as Node2D
+	var saved_player_pos: Vector2 = player.global_position
+	player.global_position = first_unread.global_position + Vector2(-90.0, 0.0)
+	inv_ui._lore_locator.refresh_arrows()
+	_assert_true(inv_ui._lore_locator.active_arrows.size() >= 1, "In-game LoreLocatorHud detects nearby unread letter")
+	player.global_position = saved_player_pos
+
+	# Read all 4 letters -> stored in Important Items & removed from world -> ObjectiveHud completes
 	for s in signs:
 		s.open_poem()
 		_assert_true(bool(s.get("has_been_read")) and bool(player.is_reading_sign), "Opening LoreSign %s updates read state" % str(s.get("sign_id")))
 		s.close_poem()
 		_assert_true(not bool(player.is_reading_sign), "Closing LoreSign clears player.is_reading_sign")
+	await process_frame
+	await process_frame
+	_assert_eq(_inv.get_important_item_count("letter"), 4, "All 4 letters saved in Inventory Important Items")
+	_assert_eq(get_nodes_in_group("lore_signs").size(), 0, "Collected letters are picked up cleanly from the world")
+	inv_ui._lore_locator.refresh_arrows()
+	_assert_eq(inv_ui._lore_locator.active_arrows.size(), 0, "LoreLocatorHud clears all arrows after collecting every letter")
+
 	_inv.add_item("wood", 6)
 	_inv.add_item("stone", 6)
 
-	var inv_ui := get_first_node_in_group("inventory_ui")
-	_assert_true(inv_ui != null, "InventoryUI in group")
 	_assert_true(inv_ui._objective_hud._complete_lbl.visible, "ObjectiveHud marks completion when all 4 letters + 6 wood + 6 stone done")
 	_inv.toggle_inventory(1)
 	_assert_true(_inv.is_inventory_open, "Inventory toggles open")
+	var inv_min_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
+	_assert_true(inv_min_sz.x <= 440.0 and inv_min_sz.y <= 255.0, "Tabbed Inventory panel fits within 480x270 viewport (min=%s)" % str(inv_min_sz))
+
+	inv_ui.set_inventory_tab("important")
+	_assert_eq(inv_ui.get_active_tab(), "important", "InventoryUI switches cleanly to Important Items tab")
+	_assert_eq(inv_ui._tab_important_btn.text, "Importantes (4)", "Important Items tab displays accurate badge count")
+	inv_ui.reread_important_item("letter_north_gate")
+	_assert_true(inv_ui._letter_reader.is_open() and inv_ui.is_cursor_ui_open(), "Re-reading letter from Important Items opens LoreReaderModal")
+	var esc_reread := InputEventAction.new()
+	esc_reread.action = &"ui_cancel"
+	esc_reread.pressed = true
+	inv_ui._letter_reader._unhandled_input(esc_reread)
+	_assert_true(not inv_ui._letter_reader.is_open() and _inv.is_inventory_open, "Esc closes reader while preserving Inventory Important Items tab open")
+
 	_inv.toggle_inventory(0)
 	_assert_true(not _inv.is_inventory_open, "Inventory toggles closed")
 
@@ -431,3 +589,15 @@ class _MockFutureCrystal extends Node2D:
 			"visual_offset": Vector2(0.0, -8.0),
 			"z_offset": 1,
 		}
+
+
+class _MockGateZoneProvider extends Node2D:
+	func get_lore_anchor_zones() -> Dictionary:
+		return {"north_gate": Vector2(0.0, -440.0)}
+
+	func get_lore_anchor_spots() -> Array[Dictionary]:
+		return [
+			{"kind": "wall", "world_pos": Vector2(-64.0, -452.0), "visual_offset": Vector2(0.0, -9.0), "z_offset": 1},
+			{"kind": "rock", "world_pos": Vector2(68.0, -385.0), "visual_offset": Vector2(1.5, -8.0), "z_offset": 1},
+			{"kind": "wall", "world_pos": Vector2(-380.0, -452.0), "visual_offset": Vector2(0.0, -9.0), "z_offset": 1},
+		]

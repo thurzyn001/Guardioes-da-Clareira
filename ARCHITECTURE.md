@@ -13,7 +13,7 @@ flowchart TD
     Main --> Spawner["WorldSpawner<br/>world_spawner.gd + LoreLetterSpawner"]
     Main --> Forest["DeepForestBorder<br/>deep_forest_border.gd"]
     Main --> Ambience["NatureAmbience<br/>nature_ambience.gd"]
-    Main --> UI["InventoryUI<br/>inventory_ui.gd + Pause/Objective"]
+    Main --> UI["InventoryUI<br/>inventory_ui.gd + Importantes/Reader/Locator"]
     Spawner --> Harvestable["Tree / Rock<br/>harvestable.gd"]
     Harvestable --> Pickup["Pickup<br/>pickup.gd"]
     Player --> Inventory["Autoload Inventory<br/>inventory_manager.gd"]
@@ -72,13 +72,14 @@ Componentes vizinhos:
 Autoload: `Inventory`, em `scripts/inventory_manager.gd`.
 
 - Registra os itens padrão: espada, picareta, machado, madeira e pedra
-- Mantém 18 slots, sendo 6 de hotbar
+- Mantém 18 slots (6 de hotbar + 12 de mochila) para recursos e ferramentas
+- Mantém a coleção `important_items` separada dos 18 slots, com deduplicação por `id` e suporte extensível para cartas, chaves e relíquias futuramente (`add_important_item`, `add_important_letter`, `get_important_items`)
 - Controla seleção, empilhamento, movimentação e abertura do inventário
-- Emite `inventory_changed`, `selected_slot_changed` e `inventory_toggled`
+- Emite `inventory_changed`, `selected_slot_changed`, `inventory_toggled` e `important_items_changed`
 
 `scripts/item_data.gd` define o recurso `ItemData`, com nome, descrição, ícone, tipo de ferramenta, alvo válido, dano e tamanho da pilha.
 
-A apresentação fica em `scripts/inventory_ui.gd` e `scripts/inventory_slot_button.gd`. A UI escuta os sinais do autoload e também concentra hotbar, mochila, menu de pausa, toast de música e painel rápido de música.
+A apresentação fica em `scripts/inventory_ui.gd` e `scripts/inventory_slot_button.gd`. A UI escuta os sinais do autoload e concentra hotbar, janela em abas (**Mochila** e **Importantes** com releitura via `LoreReaderModal`), setas de localização (`LoreLocatorHud`), menu de pausa, toast de música e painel rápido de música.
 
 ### Coleta de recursos
 
@@ -116,10 +117,12 @@ As músicas atuais estão em WAV e dominam o tamanho do repositório. Converter 
 
 ### Mundo, floresta e lore
 
-- `scripts/deep_forest_border.gd`: constrói a borda da floresta profunda, muro, lanternas, olhos amarelos e fornece pontos de ancoragem no muro via grupo `lore_anchor_providers`
-- `scripts/lore_letter_catalog.gd`: catálogo dos 4 poemas das cartas deixadas e descrições por superfície (`chão`, `muro`, `árvore`, `pedra` e locais/recursos futuros)
-- `scripts/lore_letter_spawner.gd`: distribui as cartas aleatoriamente pelo chão e pelas superfícies registradas nos grupos `lore_anchor_providers` (locais/estruturas) e `lore_anchor_hosts` (recursos como árvores, pedras e novos tipos futuros)
-- `scripts/lore_sign.gd`: carta interativa configurável (`setup(...)`, `attach_to_anchor(...)`, queda automática para o chão via `detach_to_ground()` se o recurso hospedeiro for destruído), com sinal `sign_read(sign_id)` e caixa de diálogo
+- `scripts/deep_forest_border.gd`: constrói a borda da floresta profunda, muro, lanternas, olhos amarelos e registra os pontos e zonas de ancoragem (`get_lore_anchor_spots` / `get_lore_anchor_zones`) via grupo `lore_anchor_providers`
+- `scripts/lore_letter_catalog.gd`: catálogo dos 4 poemas das cartas deixadas, restrições opcionais de zona/saída (`anchor_zone` / `anchor_center` / `anchor_max_distance`) e descrições por superfície (`chão`, `muro`, `árvore`, `pedra` e locais/recursos futuros)
+- `scripts/lore_letter_spawner.gd`: distribui primeiro cartas vinculadas a zonas/saídas (como `Carta do Portão` sempre próxima à entrada da floresta, em qualquer superfície local) e depois as demais pelo chão e pelas superfícies registradas nos grupos `lore_anchor_providers` e `lore_anchor_hosts`
+- `scripts/lore_sign.gd`: carta interativa configurável (`setup(...)`, `attach_to_anchor(...)`, queda automática para o chão via `detach_to_ground()` se o recurso hospedeiro for destruído), com sinal `sign_read(sign_id)` que coleta a carta em `Inventory.important_items` ao ler e abre no leitor compartilhado
+- `scripts/lore_reader_modal.gd`: leitor modal em pergaminho de alto contraste (`LoreReaderModal`, layer `25`) compartilhado entre cartas do mundo e releitura na aba **Importantes**, com exibição completa sem corte de versos e paginação `<` / `>` entre registros guardados
+- `scripts/lore_locator_hud.gd`: indicador direcional (`LoreLocatorHud`, layer `5`) com setas ao redor do jogador apontando para cartas não lidas dentro de `detect_radius` (`165 px`)
 - `scripts/nature_ambience.gd`: coordena pássaros, vento, folhas e critters
 - `scripts/wind_gust.gd`: rajada de vento visual/sonora
 - `scripts/bird.gd`: pássaro ambiente
@@ -142,7 +145,9 @@ Cada critter cuida do próprio movimento e comportamento. `nature_ambience.gd` �
 Grande parte da UI é construída por código, não montada visualmente nas cenas:
 
 - `scripts/main_menu.gd`: menu principal (com subpainéis de música/sons, controles e créditos)
-- `scripts/inventory_ui.gd`: HUD, hotbar, inventário e orquestração de modais
+- `scripts/inventory_ui.gd`: HUD, hotbar, inventário com abas **Mochila** e **Importantes** e orquestração de modais
+- `scripts/lore_reader_modal.gd`: modal compartilhado de leitura/releitura em pergaminho (`LoreReaderModal`)
+- `scripts/lore_locator_hud.gd`: setas de localização por proximidade para cartas não lidas (`LoreLocatorHud`)
 - `scripts/pause_menu_controller.gd`: menu de pausa e subpainéis (`Musica e Sons`, `Controles`, `Creditos`)
 - `scripts/objective_hud.gd`: checklist inicial *Primeiros Passos* no canto superior esquerdo
 - `scripts/settings_panels.gd`: fábricas compartilhadas de painéis, botões, controles de áudio e créditos

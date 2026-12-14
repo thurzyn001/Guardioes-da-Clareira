@@ -10,6 +10,7 @@ const ICON_TEX := preload("res://assets/icon.png")
 
 var _main_card: PanelContainer
 var _sound_panel: PanelContainer
+var _display_panel: PanelContainer
 var _controls_panel: PanelContainer
 var _credits_panel: PanelContainer
 var _start_button: Button
@@ -76,7 +77,7 @@ func _build_menu_ui() -> void:
 
 	var vbox := VBoxContainer.new()
 	vbox.custom_minimum_size = Vector2(176, 0)
-	vbox.add_theme_constant_override("separation", 5)
+	vbox.add_theme_constant_override("separation", 4)
 	_main_card.add_child(vbox)
 
 	var icon_center := CenterContainer.new()
@@ -103,15 +104,19 @@ func _build_menu_ui() -> void:
 	spacer.custom_minimum_size = Vector2(0, 2)
 	vbox.add_child(spacer)
 
-	_start_button = SettingsPanels.make_button("Iniciar", _on_start_pressed, 148.0, 20.0)
+	_start_button = SettingsPanels.make_button("Iniciar", _on_start_pressed, 148.0, 18.0)
 	vbox.add_child(_start_button)
-	vbox.add_child(SettingsPanels.make_button("Música e Sons", func() -> void: _show_panel(_sound_panel), 148.0, 20.0))
-	vbox.add_child(SettingsPanels.make_button("Controles", func() -> void: _show_panel(_controls_panel), 148.0, 20.0))
-	vbox.add_child(SettingsPanels.make_button("Créditos", func() -> void: _show_panel(_credits_panel), 148.0, 20.0))
-	vbox.add_child(SettingsPanels.make_button("Sair", _on_quit_pressed, 148.0, 20.0))
+	vbox.add_child(SettingsPanels.make_button("Música e Sons", func() -> void: _show_panel(_sound_panel), 148.0, 18.0))
+	vbox.add_child(SettingsPanels.make_button("Vídeo e Tela", func() -> void: _show_panel(_display_panel), 148.0, 18.0))
+	vbox.add_child(SettingsPanels.make_button("Controles", func() -> void: _show_panel(_controls_panel), 148.0, 18.0))
+	vbox.add_child(SettingsPanels.make_button("Créditos", func() -> void: _show_panel(_credits_panel), 148.0, 18.0))
+	vbox.add_child(SettingsPanels.make_button("Sair", _on_quit_pressed, 148.0, 18.0))
 
 	_sound_panel = SettingsPanels.create_sound_panel(func() -> void: _show_panel(_main_card))
 	center.add_child(_sound_panel)
+
+	_display_panel = SettingsPanels.create_display_panel(func() -> void: _show_panel(_main_card))
+	center.add_child(_display_panel)
 
 	_controls_panel = SettingsPanels.create_controls_panel(func() -> void: _show_panel(_main_card))
 	center.add_child(_controls_panel)
@@ -123,6 +128,7 @@ func _build_menu_ui() -> void:
 func _show_panel(target: PanelContainer) -> void:
 	_main_card.visible = (target == _main_card)
 	_sound_panel.visible = (target == _sound_panel)
+	_display_panel.visible = (target == _display_panel)
 	_controls_panel.visible = (target == _controls_panel)
 	_credits_panel.visible = (target == _credits_panel)
 	if target == _main_card and _start_button:

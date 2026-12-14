@@ -20,7 +20,8 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 - Floresta profunda, muro de pedra, lanternas, 4 cartas poéticas deixadas em locais aleatórios (chão, muro, árvores e pedras), leitor em pergaminho de alta legibilidade, setas de localização por proximidade e checklist inicial (*Primeiros Passos*)
 - Player de música com 10 faixas, modos de reprodução, normalização de volume e painel de sons
 - Sons ambientes e efeitos sonoros com controle anti-empilhamento
-- Menu principal, pausa, controles, créditos e configurações de música/sons
+- Menu principal, pausa, controles, créditos e configurações de música/sons e vídeo/tela
+- Três modos de exibição (**Janela Redimensionável**, **Janela em Tela Cheia** e **Tela Cheia**) com seleção de tamanhos predefinidos, redimensionamento personalizado e persistência
 - Escalonamento responsivo (`expand`, mínimo `640×360`) e exportação para Windows
 - Suíte automatizada de testes headless (`tests/run_tests.gd`)
 
@@ -39,6 +40,7 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 | E ou Tab | Abrir ou fechar o inventário |
 | Arrastar ou clicar | Mover itens no inventário |
 | N ou F8 | Menu rápido de música |
+| F11 ou Alt+Enter | Alternar tela cheia / janela |
 | Esc | Pausar ou voltar |
 
 ## Como rodar
@@ -99,7 +101,7 @@ Para entender como os sistemas se conectam, veja [ARCHITECTURE.md](ARCHITECTURE.
 
 ## Estado do projeto
 
-Este é um protótipo em desenvolvimento ativo. Ainda há bugs, animações e sprites para melhorar, além de features e lore para expandir. Não há sistema de save do progresso do jogo por enquanto; apenas as configurações de áudio são persistidas.
+Este é um protótipo em desenvolvimento ativo. Ainda há bugs, animações e sprites para melhorar, além de features e lore para expandir. Não há sistema de save do progresso do jogo por enquanto; apenas as configurações de áudio e vídeo/tela são persistidas.
 
 ## Créditos
 

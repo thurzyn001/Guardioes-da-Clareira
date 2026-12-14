@@ -81,6 +81,7 @@ Prioridades:
 ## Polimento e lançamento
 
 - [x] Testar e ajustar suporte a múltiplas resoluções e proporções (`aspect="expand"`, mínimo `640×360` e painéis validados em 7 resoluções)
+- [x] Adicionar modos de tela e aba de Vídeo (`DisplayManager` + aba **Vídeo e Tela** no menu e pausa com **Janela Redimensionável**, **Janela em Tela Cheia**, **Tela Cheia**, presets, tamanho personalizado e `F11` / `Alt+Enter`)
 - [x] Testar build Windows gerada por `build.ps1` (`builds/ProjetoSemNome.exe`)
 - [x] Adicionar tela de créditos (no Menu Principal e na Pausa via `SettingsPanels.create_credits_panel`)
 - [ ] Escolher e adicionar arquivo `LICENSE` definitivo do código e dos assets (opções descritas em `docs/GAME_DESIGN.md`)

@@ -8,6 +8,7 @@ const MAIN_MENU_SCENE := "res://scenes/main_menu.tscn"
 
 var _pause_panel: PanelContainer
 var _sound_panel: PanelContainer
+var _display_panel: PanelContainer
 var _controls_panel: PanelContainer
 var _credits_panel: PanelContainer
 
@@ -37,6 +38,7 @@ func _build_panels() -> void:
 
 	pause_vbox.add_child(SettingsPanels.make_button("Continuar", toggle_pause, 138.0, 18.0))
 	pause_vbox.add_child(SettingsPanels.make_button("Música e Sons", func() -> void: show_subpanel(_sound_panel), 138.0, 18.0))
+	pause_vbox.add_child(SettingsPanels.make_button("Vídeo e Tela", func() -> void: show_subpanel(_display_panel), 138.0, 18.0))
 	pause_vbox.add_child(SettingsPanels.make_button("Controles", func() -> void: show_subpanel(_controls_panel), 138.0, 18.0))
 	pause_vbox.add_child(SettingsPanels.make_button("Créditos", func() -> void: show_subpanel(_credits_panel), 138.0, 18.0))
 	pause_vbox.add_child(SettingsPanels.make_button("Menu Principal", _go_to_main_menu, 138.0, 18.0))
@@ -44,6 +46,9 @@ func _build_panels() -> void:
 
 	_sound_panel = SettingsPanels.create_sound_panel(func() -> void: show_subpanel(_pause_panel))
 	add_child(_sound_panel)
+
+	_display_panel = SettingsPanels.create_display_panel(func() -> void: show_subpanel(_pause_panel))
+	add_child(_display_panel)
 
 	_controls_panel = SettingsPanels.create_controls_panel(func() -> void: show_subpanel(_pause_panel))
 	add_child(_controls_panel)
@@ -55,6 +60,7 @@ func _build_panels() -> void:
 func hide_all() -> void:
 	_pause_panel.visible = false
 	_sound_panel.visible = false
+	_display_panel.visible = false
 	_controls_panel.visible = false
 	_credits_panel.visible = false
 
@@ -62,13 +68,14 @@ func hide_all() -> void:
 func show_subpanel(target: PanelContainer) -> void:
 	_pause_panel.visible = (target == _pause_panel)
 	_sound_panel.visible = (target == _sound_panel)
+	_display_panel.visible = (target == _display_panel)
 	_controls_panel.visible = (target == _controls_panel)
 	_credits_panel.visible = (target == _credits_panel)
 	SettingsPanels.focus_first_button(target)
 
 
 func handle_cancel() -> bool:
-	if _sound_panel.visible or _controls_panel.visible or _credits_panel.visible:
+	if _sound_panel.visible or _display_panel.visible or _controls_panel.visible or _credits_panel.visible:
 		show_subpanel(_pause_panel)
 		return true
 	toggle_pause()

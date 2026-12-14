@@ -305,6 +305,170 @@ static func create_sound_panel(on_back: Callable) -> PanelContainer:
 	return panel
 
 
+static func create_display_panel(on_back: Callable) -> PanelContainer:
+	var panel := make_panel()
+	panel.name = "DisplaySettingsPanel"
+	var styles := _make_button_styles()
+	var list_w := 212.0
+
+	var outer_vbox := VBoxContainer.new()
+	outer_vbox.add_theme_constant_override("separation", 6)
+	panel.add_child(outer_vbox)
+
+	var title := Label.new()
+	title.text = "Vídeo e Tela"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 11)
+	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
+	outer_vbox.add_child(title)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(228, 162)
+	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	outer_vbox.add_child(scroll)
+
+	var list_vbox := VBoxContainer.new()
+	list_vbox.custom_minimum_size = Vector2(list_w, 0)
+	list_vbox.add_theme_constant_override("separation", 5)
+	scroll.add_child(list_vbox)
+
+	var mode_hdr := Label.new()
+	mode_hdr.text = "Modo de Exibição:"
+	mode_hdr.add_theme_font_size_override("font_size", 8)
+	mode_hdr.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
+	list_vbox.add_child(mode_hdr)
+
+	var mode_buttons: Dictionary = {}
+	for opt in DisplayManager.MODE_OPTIONS:
+		var mode_id := int(opt["id"])
+		var btn := make_button(String(opt["label"]), func() -> void:
+			DisplayManager.set_display_mode(mode_id)
+		, list_w, 17.0, 8)
+		list_vbox.add_child(btn)
+		mode_buttons[mode_id] = btn
+
+	var mode_desc_lbl := Label.new()
+	mode_desc_lbl.custom_minimum_size = Vector2(list_w, 0)
+	mode_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mode_desc_lbl.add_theme_font_size_override("font_size", 7)
+	mode_desc_lbl.add_theme_color_override("font_color", Color(0.88, 0.84, 0.78, 0.95))
+	list_vbox.add_child(mode_desc_lbl)
+
+	list_vbox.add_child(HSeparator.new())
+
+	var res_lbl := Label.new()
+	res_lbl.add_theme_font_size_override("font_size", 8)
+	res_lbl.add_theme_color_override("font_color", Color(1.0, 0.87, 0.50, 1.0))
+	list_vbox.add_child(res_lbl)
+
+	var presets_hint := Label.new()
+	presets_hint.text = "Tamanhos de Janela:"
+	presets_hint.add_theme_font_size_override("font_size", 7)
+	presets_hint.add_theme_color_override("font_color", Color(0.92, 0.88, 0.82, 1.0))
+	list_vbox.add_child(presets_hint)
+
+	var preset_grid := GridContainer.new()
+	preset_grid.columns = 2
+	preset_grid.add_theme_constant_override("h_separation", 4)
+	preset_grid.add_theme_constant_override("v_separation", 3)
+	list_vbox.add_child(preset_grid)
+
+	var preset_buttons: Array[Dictionary] = []
+	for p in DisplayManager.PRESET_SIZES:
+		var sz: Vector2i = p["size"]
+		var lbl := String(p["label"])
+		var p_btn := make_button(lbl, func() -> void:
+			DisplayManager.set_window_size(sz, true)
+		, 104.0, 16.0, 7)
+		preset_grid.add_child(p_btn)
+		preset_buttons.append({"size": sz, "button": p_btn})
+
+	list_vbox.add_child(HSeparator.new())
+
+	var custom_hdr := Label.new()
+	custom_hdr.text = "Tamanho Personalizado:"
+	custom_hdr.add_theme_font_size_override("font_size", 8)
+	custom_hdr.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
+	list_vbox.add_child(custom_hdr)
+
+	var w_val_lbl := _add_dimension_stepper(list_vbox, "Largura:", true)
+	var h_val_lbl := _add_dimension_stepper(list_vbox, "Altura:", false)
+
+	var util_row := HBoxContainer.new()
+	util_row.add_theme_constant_override("separation", 4)
+	list_vbox.add_child(util_row)
+	util_row.add_child(make_button("Ajustar à Tela", func() -> void: DisplayManager.fit_window_to_screen(), 104.0, 16.0, 7))
+	util_row.add_child(make_button("Centralizar", func() -> void: DisplayManager.center_window(), 104.0, 16.0, 7))
+
+	list_vbox.add_child(make_button("Restaurar Padrão (1280×720)", func() -> void:
+		DisplayManager.reset_to_defaults(true)
+	, list_w, 16.0, 7))
+
+	var refresh := func() -> void:
+		for opt in DisplayManager.MODE_OPTIONS:
+			var mid := int(opt["id"])
+			var btn: Button = mode_buttons[mid]
+			var active := (DisplayManager.mode == mid)
+			btn.text = ("✓ " + String(opt["label"])) if active else String(opt["label"])
+			btn.add_theme_stylebox_override("normal", styles["active"] if active else styles["normal"])
+
+		mode_desc_lbl.text = DisplayManager.get_mode_description()
+		var cur_res: Vector2i = DisplayManager.get_current_resolution()
+		res_lbl.text = "Resolução atual: %d × %d" % [cur_res.x, cur_res.y]
+		w_val_lbl.text = str(DisplayManager.window_size.x)
+		h_val_lbl.text = str(DisplayManager.window_size.y)
+
+		for entry in preset_buttons:
+			var p_btn: Button = entry["button"]
+			var p_sz: Vector2i = entry["size"]
+			var matches := (DisplayManager.mode == DisplayManager.DisplayMode.WINDOWED and DisplayManager.window_size == p_sz)
+			p_btn.add_theme_stylebox_override("normal", styles["active"] if matches else styles["normal"])
+
+	DisplayManager.settings_changed.connect(refresh)
+	panel.tree_exiting.connect(func() -> void:
+		if DisplayManager.settings_changed.is_connected(refresh):
+			DisplayManager.settings_changed.disconnect(refresh)
+	)
+	refresh.call()
+
+	var back_center := CenterContainer.new()
+	outer_vbox.add_child(back_center)
+	back_center.add_child(make_button("Voltar", on_back, 120.0, 18.0, 9))
+	return panel
+
+
+static func _add_dimension_stepper(parent: VBoxContainer, axis_label: String, is_width: bool) -> Label:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	parent.add_child(row)
+
+	var axis_lbl := Label.new()
+	axis_lbl.text = axis_label
+	axis_lbl.custom_minimum_size = Vector2(42, 0)
+	axis_lbl.add_theme_font_size_override("font_size", 7)
+	axis_lbl.add_theme_color_override("font_color", Color(0.94, 0.90, 0.85, 1.0))
+	row.add_child(axis_lbl)
+
+	var apply_delta := func(delta: int) -> void:
+		DisplayManager.adjust_window_size(delta if is_width else 0, 0 if is_width else delta)
+
+	row.add_child(make_button("-100", func() -> void: apply_delta.call(-100), 26.0, 15.0, 7))
+	row.add_child(make_button("-10", func() -> void: apply_delta.call(-10), 24.0, 15.0, 7))
+
+	var val_lbl := Label.new()
+	val_lbl.custom_minimum_size = Vector2(40, 0)
+	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	val_lbl.add_theme_font_size_override("font_size", 8)
+	val_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.82, 1.0))
+	row.add_child(val_lbl)
+
+	row.add_child(make_button("+10", func() -> void: apply_delta.call(10), 24.0, 15.0, 7))
+	row.add_child(make_button("+100", func() -> void: apply_delta.call(100), 26.0, 15.0, 7))
+	return val_lbl
+
+
 static func create_controls_panel(on_back: Callable) -> PanelContainer:
 	var panel := make_panel()
 	var vbox := VBoxContainer.new()
@@ -343,6 +507,7 @@ static func create_controls_panel(on_back: Callable) -> PanelContainer:
 		["E / Tab", "Abrir / fechar inventário"],
 		["Arrastar / Clicar", "Mover itens no inventário"],
 		["N / F8", "Menu rápido de música"],
+		["F11 / Alt+Enter", "Alternar tela cheia / janela"],
 		["Esc", "Pausa / voltar"],
 	]
 

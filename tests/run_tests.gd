@@ -3,12 +3,14 @@ extends SceneTree
 ## Avoids top-level preloads/project class_name types so Godot --script loads autoloads cleanly first.
 
 var _inv: Node
+var _display: Node
 var _failures: Array[String] = []
 var _checks_run: int = 0
 
 
 func _initialize() -> void:
 	_inv = root.get_node("Inventory")
+	_display = root.get_node("DisplayManager")
 	_run_all.call_deferred()
 
 
@@ -204,6 +206,28 @@ func _test_main_menu_and_resolutions() -> void:
 	_assert_true(menu._controls_panel.visible, "Controls panel opens cleanly")
 	menu._show_panel(menu._sound_panel)
 	_assert_true(menu._sound_panel.visible, "Sound panel opens cleanly")
+	menu._show_panel(menu._display_panel)
+	_assert_true(menu._display_panel.visible, "Display panel opens cleanly")
+
+	# Test DisplayManager modes, preset sizing, clamping, and F11/shortcut toggling
+	_assert_true(_display != null, "DisplayManager autoload present")
+	_display.reset_to_defaults(false)
+	_assert_eq(_display.mode, _display.DisplayMode.WINDOWED, "DisplayManager defaults to resizable WINDOWED mode")
+	_assert_eq(_display.window_size, Vector2i(1280, 720), "DisplayManager default window size is 1280x720")
+	_display.set_window_size(Vector2i(320, 180), true)
+	_assert_eq(_display.window_size, Vector2i(640, 360), "Window size clamps cleanly to minimum 640x360")
+	_display.set_window_size(Vector2i(960, 540), true)
+	_display.adjust_window_size(100, 10)
+	_assert_eq(_display.window_size, Vector2i(1060, 550), "Custom window resize step updates width & height")
+	_display.set_display_mode(_display.DisplayMode.BORDERLESS_FULLSCREEN)
+	_assert_eq(_display.mode, _display.DisplayMode.BORDERLESS_FULLSCREEN, "DisplayManager switches to BORDERLESS_FULLSCREEN")
+	_display.toggle_fullscreen_shortcut()
+	_assert_eq(_display.mode, _display.DisplayMode.WINDOWED, "Shortcut toggles back from fullscreen to WINDOWED")
+	_display.toggle_fullscreen_shortcut()
+	_assert_eq(_display.mode, _display.DisplayMode.BORDERLESS_FULLSCREEN, "Shortcut restores previous fullscreen mode")
+	_display.set_display_mode(_display.DisplayMode.EXCLUSIVE_FULLSCREEN)
+	_assert_eq(_display.mode, _display.DisplayMode.EXCLUSIVE_FULLSCREEN, "DisplayManager switches to EXCLUSIVE_FULLSCREEN")
+	_display.reset_to_defaults(false)
 
 	var esc_ev := InputEventAction.new()
 	esc_ev.action = &"ui_cancel"
@@ -211,7 +235,7 @@ func _test_main_menu_and_resolutions() -> void:
 	menu._unhandled_input(esc_ev)
 	_assert_true(menu._main_card.visible, "Esc from subpanel returns to main menu card")
 
-	var panels: Array[PanelContainer] = [menu._main_card, menu._sound_panel, menu._controls_panel, menu._credits_panel]
+	var panels: Array[PanelContainer] = [menu._main_card, menu._sound_panel, menu._display_panel, menu._controls_panel, menu._credits_panel]
 	for p in panels:
 		var min_sz := p.get_combined_minimum_size()
 		_assert_true(min_sz.x <= 460.0 and min_sz.y <= 258.0, "Panel %s fits within 480x270 base viewport (min=%s)" % [p.name, str(min_sz)])
@@ -557,6 +581,10 @@ func _test_full_e2e_gameplay_flow() -> void:
 
 	inv_ui._pause_controller.toggle_pause()
 	_assert_true(paused, "PauseMenuController pauses game")
+	inv_ui._pause_controller.show_subpanel(inv_ui._pause_controller._display_panel)
+	_assert_true(inv_ui._pause_controller._display_panel.visible, "In-game Pause Display panel opens")
+	inv_ui._pause_controller.handle_cancel()
+	_assert_true(inv_ui._pause_controller._pause_panel.visible and paused, "Cancel from Pause Display subpanel returns to pause root")
 	inv_ui._pause_controller.show_subpanel(inv_ui._pause_controller._credits_panel)
 	_assert_true(inv_ui._pause_controller._credits_panel.visible, "In-game Pause Credits panel opens")
 	inv_ui._pause_controller.handle_cancel()

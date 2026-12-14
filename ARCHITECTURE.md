@@ -22,6 +22,8 @@ flowchart TD
     Player --> Audio["Autoload AudioManager<br/>audio_manager.gd + Catalog/Store"]
     UI --> Audio
     Menu --> Audio
+    UI --> Display["Autoload DisplayManager<br/>display_manager.gd"]
+    Menu --> Display
     Ambience --> Critters["Bird e Critters"]
     Spawner --> Lore["LoreSign (Cartas)<br/>lore_sign.gd + LoreLetterCatalog"]
 ```
@@ -29,7 +31,7 @@ flowchart TD
 ## Fluxo de inicialização
 
 1. `project.godot` define `scenes/main_menu.tscn` como cena inicial.
-2. Os autoloads `Inventory` e `AudioManager` são carregados antes das cenas.
+2. Os autoloads `Inventory`, `AudioManager` e `DisplayManager` são carregados antes das cenas.
 3. `main_menu.gd` monta o menu e os painéis de música/sons e controles.
 4. Ao iniciar, o menu troca para `scenes/main.tscn`.
 5. A cena principal instancia o jogador, a UI de inventário e o cursor, e cria os nós de mundo, floresta e ambiente.
@@ -144,13 +146,14 @@ Cada critter cuida do próprio movimento e comportamento. `nature_ambience.gd` �
 
 Grande parte da UI é construída por código, não montada visualmente nas cenas:
 
-- `scripts/main_menu.gd`: menu principal (com subpainéis de música/sons, controles e créditos)
+- `scripts/main_menu.gd`: menu principal (com subpainéis de música/sons, vídeo/tela, controles e créditos)
 - `scripts/inventory_ui.gd`: HUD, hotbar, inventário com abas **Mochila** e **Importantes** e orquestração de modais
 - `scripts/lore_reader_modal.gd`: modal compartilhado de leitura/releitura em pergaminho (`LoreReaderModal`)
 - `scripts/lore_locator_hud.gd`: setas de localização por proximidade para cartas não lidas (`LoreLocatorHud`)
-- `scripts/pause_menu_controller.gd`: menu de pausa e subpainéis (`Musica e Sons`, `Controles`, `Creditos`)
+- `scripts/pause_menu_controller.gd`: menu de pausa e subpainéis (`Música e Sons`, `Vídeo e Tela`, `Controles`, `Créditos`)
+- `scripts/display_manager.gd`: autoload de vídeo/tela (`Janela Redimensionável`, `Janela em Tela Cheia` e `Tela Cheia`), tamanhos predefinidos, ajuste fino de resolução, atalho `F11` / `Alt+Enter` e persistência
 - `scripts/objective_hud.gd`: checklist inicial *Primeiros Passos* no canto superior esquerdo
-- `scripts/settings_panels.gd`: fábricas compartilhadas de painéis, botões, controles de áudio e créditos
+- `scripts/settings_panels.gd`: fábricas compartilhadas de painéis, botões, controles de áudio, vídeo/tela, controles e créditos
 - `scripts/dev_music_panel.gd`: painel rápido de música
 - `scripts/now_playing_toast.gd`: aviso da faixa atual
 - `scripts/cursor_dot.gd`: cursor customizado (ocultado automaticamente quando modais ou cartas estão abertos)
@@ -159,13 +162,13 @@ Isso dá flexibilidade, mas torna ajustes visuais menos óbvios para quem espera
 
 ## Entradas
 
-As ações principais ficam em `project.godot`: movimento, interagir, construir, inventário, correr, pular, agachar, sentar, hotbar (`hotbar_1..6`) e `music_panel` (`N` / `F8`). Scroll do mouse para hotbar/zoom e clique para ferramenta continuam tratados nos scripts.
+As ações principais ficam em `project.godot`: movimento, interagir, construir, inventário, correr, pular, agachar, sentar, hotbar (`hotbar_1..6`), `music_panel` (`N` / `F8`) e `toggle_fullscreen` (`F11`). Scroll do mouse para hotbar/zoom e clique para ferramenta continuam tratados nos scripts.
 
 Ao adicionar um controle novo, prefira criar uma ação no Input Map e documentá-la no README e no painel de controles.
 
 ## Persistência
 
-Hoje, só as configurações de áudio são salvas, em `user://audio_settings.cfg`. Inventário, posição do jogador, estado do mundo e progresso de lore não têm save.
+Hoje, são salvas as configurações de áudio (`user://audio_settings.cfg`) e de vídeo/tela (`user://display_settings.cfg`). Inventário, posição do jogador, estado do mundo e progresso de lore não têm save.
 
 ## Build
 

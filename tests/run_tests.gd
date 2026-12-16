@@ -56,11 +56,23 @@ func _test_inventory_and_stacking() -> void:
 	_inv.reset_to_default()
 	_assert_eq(_inv.HOTBAR_SIZE, 6, "Hotbar size should be 6")
 	_assert_eq(_inv.TOTAL_SLOTS, 18, "Total inventory slots should be 18")
+	_assert_true(not _inv.has_backpack_equipped(), "Player starts with no backpack equipped")
+	_assert_eq(_inv.get_active_slot_count(), 6, "Without backpack, inventory is limited to 1 row (6 slots)")
+	_assert_true(_inv.get_slot(0).is_empty(), "Slot 0 starts empty until starter backpack is collected")
+	_assert_true(_inv.get_equipped_item() == null, "Player starts empty-handed")
+	_assert_true(not _inv.has_starter_tools(), "has_starter_tools is false initially")
+	_assert_eq(_inv.get_available_space_for("wood"), 6 * 99, "6 empty slots * 99 space for wood without backpack")
+
+	var granted: Array = _inv.give_starter_tools()
+	_assert_true(_inv.has_backpack_equipped(), "give_starter_tools equips watcher_backpack")
+	_assert_eq(_inv.get_active_slot_count(), 18, "Equipped backpack expands inventory to 18 slots (3 rows)")
+	_assert_eq(granted.size(), 3, "give_starter_tools grants all 3 stone tools")
+	_assert_true(_inv.has_starter_tools(), "has_starter_tools becomes true after receiving tools")
 	_assert_eq(_inv.get_slot(0).get("item_id", ""), "stone_sword", "Slot 0 has stone_sword")
 	_assert_eq(_inv.get_slot(1).get("item_id", ""), "stone_pickaxe", "Slot 1 has stone_pickaxe")
 	_assert_eq(_inv.get_slot(2).get("item_id", ""), "stone_axe", "Slot 2 has stone_axe")
-	_assert_eq(_inv.get_available_space_for("wood"), 15 * 99, "15 empty slots * 99 space for wood")
-	_assert_true(_inv.has_space_for("wood", 1), "Has space for wood initially")
+	_assert_eq(_inv.get_available_space_for("wood"), 15 * 99, "15 empty slots * 99 space for wood with starter tools")
+	_assert_true(_inv.has_space_for("wood", 1), "Has space for wood with starter tools")
 
 	# Stack up to 99 + overflow into next slot
 	var rem: int = _inv.add_item("wood", 124)
@@ -81,6 +93,7 @@ func _test_inventory_and_stacking() -> void:
 
 	# Partial stack merge
 	_inv.reset_to_default()
+	_inv.give_starter_tools()
 	_inv.add_item("wood", 70)
 	_inv.move_or_swap_slot(3, 8)
 	_inv.add_item("wood", 40)
@@ -89,6 +102,7 @@ func _test_inventory_and_stacking() -> void:
 
 	# Direct move_or_swap_slot merge
 	_inv.reset_to_default()
+	_inv.give_starter_tools()
 	_inv.slots[8] = {"item_id": "wood", "count": 80}
 	_inv.slots[9] = {"item_id": "wood", "count": 30}
 	_inv.move_or_swap_slot(9, 8)
@@ -97,6 +111,7 @@ func _test_inventory_and_stacking() -> void:
 
 	# Full inventory saturation & remainder test
 	_inv.reset_to_default()
+	_inv.give_starter_tools()
 	var full_rem: int = _inv.add_item("stone", 15 * 99 + 7)
 	_assert_eq(full_rem, 7, "Full inventory leaves exact remainder 7")
 	_assert_true(not _inv.has_space_for("stone", 1), "has_space_for returns false when completely full")
@@ -123,6 +138,41 @@ func _test_inventory_and_stacking() -> void:
 
 	_inv.reset_to_default()
 	_assert_eq(_inv.get_important_item_count(), 0, "reset_to_default clears Important Items")
+
+	# Backpack unequip protection & CraftingCatalog (Baú, Gravetos, Tocha WIP)
+	_inv.give_starter_tools()
+	_inv.slots[7] = {"item_id": "wood", "count": 5}
+	var blocked_unequip: Dictionary = _inv.unequip_backpack()
+	_assert_true(not bool(blocked_unequip.get("ok", true)), "Cannot remove backpack while extra slots (6..17) contain items")
+	_assert_true(_inv.has_backpack_equipped(), "Backpack remains equipped after blocked removal")
+	_inv.slots[7] = {}
+	var ok_unequip: Dictionary = _inv.unequip_backpack()
+	_assert_true(bool(ok_unequip.get("ok", false)), "Backpack can be removed when extra rows are empty")
+	_assert_true(not _inv.has_backpack_equipped(), "Backpack unequipped successfully")
+	_assert_eq(_inv.get_active_slot_count(), 6, "Removing backpack reduces inventory to 1 row (6 slots)")
+	_assert_eq(_inv.get_item_count("watcher_backpack"), 1, "Unequipped backpack is placed into the remaining hotbar row")
+	var ok_reequip: Dictionary = _inv.equip_backpack_from_inventory()
+	_assert_true(bool(ok_reequip.get("ok", false)) and _inv.has_backpack_equipped(), "Backpack re-equips from inventory")
+	_assert_eq(_inv.get_active_slot_count(), 18, "Re-equipping backpack restores 18 slots")
+
+	var craft_script: GDScript = load("res://scripts/crafting_catalog.gd")
+	_inv.add_item("wood", 9)
+	var stick_res: Dictionary = craft_script.try_craft("stick_from_wood", _inv)
+	_assert_true(bool(stick_res.get("ok", false)), "Refining sticks from wood succeeds")
+	_assert_eq(_inv.get_item_count("stick"), 2, "Refining 1 wood produces 2 sticks")
+	var chest_res: Dictionary = craft_script.try_craft("chest", _inv)
+	_assert_true(bool(chest_res.get("ok", false)), "Crafting chest with 8 wood succeeds")
+	_assert_eq(_inv.get_item_count("chest"), 1, "Crafting chest adds 1 chest to inventory")
+	_assert_eq(_inv.get_item_count("wood"), 0, "Crafting consumed 1 + 8 = 9 wood")
+
+	_inv.add_item("grass", 2)
+	_inv.add_item("sap", 1)
+	var torch_res: Dictionary = craft_script.try_craft("simple_torch", _inv)
+	_assert_true(not bool(torch_res.get("ok", true)) and bool(torch_res.get("wip", false)), "Simple torch returns WIP error even when player has all required materials")
+	_assert_eq(_inv.get_item_count("grass"), 2, "WIP craft error does not consume grass")
+	_assert_eq(_inv.get_item_count("sap"), 1, "WIP craft error does not consume sap")
+	_assert_eq(_inv.get_item_count("stick"), 2, "WIP craft error does not consume sticks")
+	_inv.reset_to_default()
 
 
 func _test_player_components() -> void:
@@ -433,6 +483,23 @@ func _test_lore_reader_and_locator() -> void:
 	locator.refresh_arrows()
 	_assert_eq(locator.active_arrows.size(), 0, "LoreLocatorHud stops pointing once letter is read/collected")
 
+	# StarterBackpack suppresses duplicate arrow while companion letter is unread, then shows arrow until collected
+	var bp_script: GDScript = load("res://scripts/starter_backpack.gd")
+	mock_sign.has_been_read = false
+	var mock_bp: Node2D = bp_script.new()
+	mock_bp.setup("test_bp", ["stone_sword", "stone_pickaxe", "stone_axe"], mock_sign)
+	mock_bp.position = Vector2(105.0, 0.0)
+	test_world.add_child(mock_bp)
+	await process_frame
+	_assert_true(not bool(mock_bp.call("should_show_locator_arrow")), "StarterBackpack suppresses duplicate arrow while companion letter is unread")
+	mock_sign.has_been_read = true
+	_assert_true(bool(mock_bp.call("should_show_locator_arrow")), "StarterBackpack activates locator arrow once companion letter is read")
+	locator.refresh_arrows()
+	_assert_eq(locator.active_arrows.size(), 1, "LoreLocatorHud points to uncollected StarterBackpack after letter is read")
+	mock_bp.call("collect")
+	locator.refresh_arrows()
+	_assert_eq(locator.active_arrows.size(), 0, "LoreLocatorHud clears arrow once StarterBackpack is collected")
+
 	root.remove_child(test_world)
 	test_world.free()
 	await process_frame
@@ -451,22 +518,53 @@ func _test_full_e2e_gameplay_flow() -> void:
 
 	var player := get_first_node_in_group("player")
 	_assert_true(player != null, "Player spawned in main scene")
+	_assert_true(not _inv.has_starter_tools(), "Player enters Main without starter tools in Inventory")
+	_assert_true(not player._tools.is_tool_visible(), "Player starts with no equipped tool sprite")
+
+	var inv_ui := get_first_node_in_group("inventory_ui")
+	_assert_true(inv_ui != null, "InventoryUI in group")
+	_assert_true(inv_ui._intro_sequence != null and inv_ui._intro_sequence.is_active(), "IntroSequence starts automatically on entering Main")
+	_assert_true(bool(player.is_in_cutscene), "Player is locked in wake-up cutscene during intro")
+	_assert_true(not inv_ui._objective_hud.visible, "ObjectiveHud stays hidden during wake-up intro")
+	inv_ui._intro_sequence.advance_dialogue()
+	_assert_eq(inv_ui._intro_sequence.get_phase(), inv_ui._intro_sequence.Phase.DIALOGUE, "Advancing during wake animation opens self-dialogue monologue")
+	inv_ui._intro_sequence.skip()
+	_assert_true(not inv_ui._intro_sequence.is_active() and not bool(player.is_in_cutscene), "Finishing intro restores player control")
+	_assert_true(inv_ui._objective_hud.visible, "ObjectiveHud becomes visible after intro finishes")
+	_assert_eq(inv_ui._objective_hud.get_visible_objective_ids(), ["explore_clearing"], "ObjectiveHud initially shows only Explorar a clareira")
+	_assert_true(not inv_ui._objective_hud.is_objective_done("explore_clearing"), "Explorar a clareira starts incomplete")
 
 	var signs := get_nodes_in_group("lore_signs")
 	_assert_eq(signs.size(), 4, "All 4 lore letters spawned randomly across the clearing")
 
+	var watcher_letter: Node2D = null
 	var kinds_seen: Array[String] = []
 	for s in signs:
 		var k := String(s.get("anchor_kind"))
+		var sid := String(s.get("sign_id"))
 		if not kinds_seen.has(k):
 			kinds_seen.append(k)
-		if String(s.get("sign_id")) == "north_gate":
+		if sid == "north_gate":
 			var gate_dist: float = (s as Node2D).global_position.distance_to(Vector2(0.0, -440.0))
 			_assert_true(gate_dist <= 175.0, "In Main: north_gate spawns near northern forest entrance (dist=%.1f)" % gate_dist)
+		else:
+			_assert_true(k != "wall", "Non-gate letter %s does not spawn on northern wall" % sid)
+			_assert_true((s as Node2D).global_position.y >= -214.0, "Non-gate letter %s spawns far from northern wall (y=%.1f)" % [sid, (s as Node2D).global_position.y])
+			if sid == "west_watch":
+				watcher_letter = s as Node2D
+				var watch_dist: float = watcher_letter.global_position.distance_to(Vector2(8.0, 8.0))
+				_assert_true(watch_dist <= 210.0, "In Main: west_watch spawns near starting clearing (dist=%.1f)" % watch_dist)
 		var lines := String(s.get("lore_text")).split("\n")
-		_assert_true(lines.size() >= 8, "Letter %s is a 2-stanza poem (%d lines)" % [str(s.get("sign_id")), lines.size()])
-		_assert_true(not String(s.get("place_hint")).is_empty(), "Letter %s has discovery place_hint" % str(s.get("sign_id")))
-	_assert_true(kinds_seen.size() == 4, "All 4 letters spawned across 4 distinct surfaces (ground/wall/tree/rock), got %s" % str(kinds_seen))
+		_assert_true(lines.size() >= 8, "Letter %s is a 2-stanza poem (%d lines)" % [sid, lines.size()])
+		_assert_true(not String(s.get("place_hint")).is_empty(), "Letter %s has discovery place_hint" % sid)
+	_assert_true(kinds_seen.size() >= 3, "All 4 letters spread across at least 3 distinct surface kinds, got %s" % str(kinds_seen))
+
+	var backpacks := get_nodes_in_group("starter_backpacks")
+	_assert_eq(backpacks.size(), 1, "StarterBackpack spawned alongside Carta do Último Vigia")
+	var starter_bp: Node2D = backpacks[0] as Node2D if not backpacks.is_empty() else null
+	if starter_bp and watcher_letter:
+		var bp_dist: float = starter_bp.global_position.distance_to(watcher_letter.global_position)
+		_assert_true(bp_dist <= 28.0, "StarterBackpack spawns right next to west_watch letter (dist=%.1f)" % bp_dist)
 
 	var trees := get_nodes_in_group("trees")
 	var rocks := get_nodes_in_group("rocks")
@@ -478,7 +576,7 @@ func _test_full_e2e_gameplay_flow() -> void:
 		_assert_true(not (absf(pos.x) < 42.0 and pos.y < -310.0), "Tree outside northern gate trail")
 		_assert_true(pos.distance_to(player.global_position) >= 44.0, "Tree outside player spawn safe radius")
 
-	# Pick a tree NOT holding a letter to test normal wood harvest
+	# Pick a tree NOT holding a letter to test empty-hand immunity + normal wood harvest after collecting backpack
 	var letter_hosts: Array = []
 	for s in signs:
 		var h: Variant = s.get("_host_node")
@@ -491,6 +589,54 @@ func _test_full_e2e_gameplay_flow() -> void:
 			target_tree = t as Node2D
 			break
 
+	target_tree.take_hit(_inv.get_equipped_item(), player.global_position)
+	await physics_frame
+	_assert_eq(get_nodes_in_group("pickups").size(), 0, "Empty-handed hit cannot harvest tree before collecting backpack")
+
+	# Test dynamic objectives triggered by passing near the northern gate, backpack, and letters
+	var saved_player_pos: Vector2 = player.global_position
+	player.global_position = Vector2(0.0, -305.0)
+	inv_ui._objective_hud.poll_discoveries()
+	_assert_true(inv_ui._objective_hud.has_objective("explore_gate"), "Approaching northern wall dynamically adds Explorar o portão ao norte")
+	_assert_true(inv_ui._objective_hud.is_objective_done("explore_clearing"), "First discovery marks Explorar a clareira complete")
+	_assert_true(not inv_ui._objective_hud.is_objective_done("explore_gate"), "Gate objective remains open until player reaches the gate entrance")
+
+	player.global_position = Vector2(0.0, -430.0)
+	inv_ui._objective_hud.poll_discoveries()
+	_assert_true(inv_ui._objective_hud.is_objective_done("explore_gate"), "Reaching the northern gate entrance completes Explorar o portão ao norte")
+	_assert_true(inv_ui._objective_hud.is_row_visible_in_hud("explore_gate"), "Completed objective remains briefly visible on HUD before auto-hiding")
+	inv_ui._objective_hud.advance_hud_dismiss_timers(3.5)
+	_assert_true(not inv_ui._objective_hud.is_row_visible_in_hud("explore_gate"), "Completed objective disappears from HUD after short delay")
+	_assert_true(not inv_ui._objective_hud.is_row_visible_in_hud("explore_clearing"), "Completed explore_clearing disappears from HUD after short delay")
+	_assert_eq(inv_ui._objective_hud.visible, not inv_ui._objective_hud.get_visible_objective_ids().is_empty(), "ObjectiveHud visibility matches whether active HUD rows remain")
+	# Also verify ObjectiveHud hides completely when every discovered row is dismissed, then reappears on new discovery
+	if inv_ui._objective_hud.get_visible_objective_ids().is_empty():
+		_assert_true(not inv_ui._objective_hud.visible, "ObjectiveHud panel hides when no active rows remain")
+	else:
+		_assert_true(inv_ui._objective_hud.has_objective("find_info"), "Remaining active row at gate is find_info spotted from north_gate letter")
+
+	if watcher_letter and starter_bp:
+		player.global_position = starter_bp.global_position + Vector2(-80.0, 0.0)
+		inv_ui._objective_hud.poll_discoveries()
+		inv_ui._lore_locator.refresh_arrows()
+		_assert_true(inv_ui._lore_locator.active_arrows.size() >= 1, "In-game LoreLocatorHud detects nearby unread letter")
+		_assert_true(inv_ui._objective_hud.has_objective("check_backpack"), "Spotting StarterBackpack dynamically adds Ver o que há na mochila")
+		_assert_true(inv_ui._objective_hud.visible, "ObjectiveHud reappears automatically when a new objective is discovered")
+		_assert_true(inv_ui._objective_hud.has_objective("find_info"), "Spotting nearby letter dynamically adds Encontrar informações")
+		_assert_true(not inv_ui._objective_hud.has_objective("gather_torch_materials"), "Torch materials objective waits until tools are discovered in backpack")
+
+		# Collect backpack BEFORE reading any letter -> still unlocks torch materials objective!
+		var granted_from_bp: Array = starter_bp.call("collect")
+		_assert_eq(granted_from_bp.size(), 3, "Collecting StarterBackpack grants all 3 starter stone tools")
+		_assert_true(_inv.has_starter_tools(), "Inventory now has all starter stone tools after collecting backpack")
+		_assert_eq(_inv.get_slot(0).get("item_id", ""), "stone_sword", "Backpack places stone_sword in slot 0")
+		_assert_eq(_inv.get_slot(1).get("item_id", ""), "stone_pickaxe", "Backpack places stone_pickaxe in slot 1")
+		_assert_eq(_inv.get_slot(2).get("item_id", ""), "stone_axe", "Backpack places stone_axe in slot 2")
+		_assert_eq(get_nodes_in_group("starter_backpacks").size(), 0, "Collected StarterBackpack leaves starter_backpacks group")
+		_assert_true(inv_ui._objective_hud.is_objective_done("check_backpack"), "Collecting backpack marks Ver o que há na mochila complete")
+		_assert_true(inv_ui._objective_hud.has_objective("gather_torch_materials"), "Finding tools in backpack unlocks torch materials objective even without reading letters")
+		player.global_position = saved_player_pos
+
 	_inv.select_hotbar_slot(2) # stone_axe
 	var wood_before: int = _inv.get_item_count("wood")
 	target_tree.take_hit(_inv.get_equipped_item(), player.global_position)
@@ -498,19 +644,37 @@ func _test_full_e2e_gameplay_flow() -> void:
 	await physics_frame
 	await physics_frame
 	var pickups := get_nodes_in_group("pickups")
-	_assert_true(pickups.size() >= 2, "Tree drop spawned wood pickups (%d)" % pickups.size())
+	_assert_true(pickups.size() >= 4, "Tree drop spawned wood + sap + stick pickups (%d)" % pickups.size())
 	for p in pickups:
 		(p as Node2D).global_position = player.global_position
 		(p as Area2D).set("_age", 0.5)
 	await physics_frame
 	await physics_frame
 	_assert_true(_inv.get_item_count("wood") > wood_before, "Wood pickups collected into Inventory")
+	_assert_true(_inv.get_item_count("sap") >= 1, "Sap pickup from tree collected into Inventory")
+	_assert_true(_inv.get_item_count("stick") >= 1, "Stick pickup from tree collected into Inventory")
+
+	# Test cutting a GrassTuft with the stone_sword -> spawns grass pickups!
+	var tufts := get_nodes_in_group("grass_tufts")
+	_assert_true(tufts.size() >= 1, "WorldSpawner spawned grass tufts (%d)" % tufts.size())
+	if not tufts.is_empty():
+		var tuft: Area2D = tufts[0] as Area2D
+		var cut_ok: bool = bool(tuft.call("cut_with_sword", player.global_position))
+		_assert_true(cut_ok, "GrassTuft cuts cleanly with sword")
+		await physics_frame
+		await physics_frame
+		for p in get_nodes_in_group("pickups"):
+			(p as Node2D).global_position = player.global_position
+			(p as Area2D).set("_age", 0.5)
+		await physics_frame
+		await physics_frame
+		_assert_true(_inv.get_item_count("grass") >= 1, "Grass pickups collected into Inventory after sword cut")
 
 	# Test chopping a tree that IS holding a letter -> letter drops safely to ground!
 	var hosted_tree_letter: Node2D = null
 	var hosted_tree: Node2D = null
-	for s in signs:
-		if s.get("anchor_kind") == "tree":
+	for s in get_nodes_in_group("lore_signs"):
+		if is_instance_valid(s) and s.get("anchor_kind") == "tree":
 			hosted_tree_letter = s as Node2D
 			hosted_tree = s.get("_host_node") as Node2D
 			break
@@ -545,6 +709,7 @@ func _test_full_e2e_gameplay_flow() -> void:
 
 	# Test partial stack pickup safety and full-inventory behavior
 	_inv.reset_to_default()
+	_inv.give_starter_tools()
 	for idx in range(3, _inv.TOTAL_SLOTS - 1):
 		_inv.slots[idx] = {"item_id": "wood", "count": 99}
 	_inv.slots[_inv.TOTAL_SLOTS - 1] = {"item_id": "stone", "count": 97}
@@ -562,20 +727,10 @@ func _test_full_e2e_gameplay_flow() -> void:
 	_assert_true(is_instance_valid(p_node) and p_node.amount == 3, "Full inventory leaves uncollected pickup intact")
 	p_node.queue_free()
 	_inv.reset_to_default()
-
-	var inv_ui := get_first_node_in_group("inventory_ui")
-	_assert_true(inv_ui != null, "InventoryUI in group")
-
-	# Verify locator points when player stands near an unread letter in Main
-	var first_unread: Node2D = signs[0] as Node2D
-	var saved_player_pos: Vector2 = player.global_position
-	player.global_position = first_unread.global_position + Vector2(-90.0, 0.0)
-	inv_ui._lore_locator.refresh_arrows()
-	_assert_true(inv_ui._lore_locator.active_arrows.size() >= 1, "In-game LoreLocatorHud detects nearby unread letter")
-	player.global_position = saved_player_pos
+	_inv.give_starter_tools()
 
 	# Read all 4 letters -> stored in Important Items & removed from world -> ObjectiveHud completes
-	for s in signs:
+	for s in get_nodes_in_group("lore_signs"):
 		s.open_poem()
 		_assert_true(bool(s.get("has_been_read")) and bool(player.is_reading_sign), "Opening LoreSign %s updates read state" % str(s.get("sign_id")))
 		s.close_poem()
@@ -587,18 +742,55 @@ func _test_full_e2e_gameplay_flow() -> void:
 	inv_ui._lore_locator.refresh_arrows()
 	_assert_eq(inv_ui._lore_locator.active_arrows.size(), 0, "LoreLocatorHud clears all arrows after collecting every letter")
 
-	_inv.add_item("wood", 6)
-	_inv.add_item("stone", 6)
+	_inv.add_item("grass", 2)
+	_inv.add_item("sap", 1)
+	_inv.add_item("stick", 2)
 
-	_assert_true(inv_ui._objective_hud._complete_lbl.visible, "ObjectiveHud marks completion when all 4 letters + 6 wood + 6 stone done")
+	_assert_true(inv_ui._objective_hud._complete_lbl.visible, "ObjectiveHud marks completion when all 4 letters + torch materials done")
 	_inv.toggle_inventory(1)
 	_assert_true(_inv.is_inventory_open, "Inventory toggles open")
 	var inv_min_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
-	_assert_true(inv_min_sz.x <= 440.0 and inv_min_sz.y <= 255.0, "Tabbed Inventory panel fits within 480x270 viewport (min=%s)" % str(inv_min_sz))
+	_assert_true(inv_min_sz.x >= 360.0 and inv_min_sz.x <= 440.0 and inv_min_sz.y <= 255.0, "Larger Inventory panel fits within 480x270 viewport (min=%s)" % str(inv_min_sz))
+	var panel_sb := inv_ui._inventory_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	_assert_true(panel_sb != null and panel_sb.bg_color.a < 0.90, "Inventory panel background is semi-transparent")
+
+	# Ensure no tab button displays parentheses counters
+	for tab_btn in [inv_ui._tab_backpack_btn, inv_ui._tab_character_btn, inv_ui._tab_crafting_btn, inv_ui._tab_important_btn, inv_ui._tab_objectives_btn]:
+		_assert_true(not (tab_btn as Button).text.contains("("), "Tab button '%s' has no parentheses counter" % (tab_btn as Button).text)
+
+	inv_ui.set_inventory_tab("character")
+	_assert_eq(inv_ui.get_active_tab(), "character", "InventoryUI switches cleanly to Você tab")
+	_inv.slots[10] = {"item_id": "wood", "count": 1}
+	var ui_blocked_bp: Dictionary = inv_ui._character_section.toggle_backpack()
+	_assert_true(not bool(ui_blocked_bp.get("ok", true)), "Você tab blocks removing backpack when extra slot has items")
+	_inv.slots[10] = {}
+
+	inv_ui.set_inventory_tab("crafting")
+	_assert_eq(inv_ui.get_active_tab(), "crafting", "InventoryUI switches cleanly to Crafting tab")
+	var ui_wip_res: Dictionary = inv_ui._crafting_section.attempt_craft("simple_torch")
+	_assert_true(not bool(ui_wip_res.get("ok", true)) and bool(ui_wip_res.get("wip", false)), "Crafting tab shows WIP error when attempting to craft Tocha Simples")
 
 	inv_ui.set_inventory_tab("important")
 	_assert_eq(inv_ui.get_active_tab(), "important", "InventoryUI switches cleanly to Important Items tab")
-	_assert_eq(inv_ui._tab_important_btn.text, "Importantes (4)", "Important Items tab displays accurate badge count")
+
+	inv_ui.set_inventory_tab("objectives")
+	_assert_eq(inv_ui.get_active_tab(), "objectives", "InventoryUI switches cleanly to Objectives tab")
+	_assert_eq(inv_ui.get_objectives_filter(), "all", "Objectives tab defaults to Todos filter")
+	_assert_eq(inv_ui._objective_hud.get_objectives("all").size(), 5, "Objectives tab lists all 5 discovered objectives under Todos")
+	_assert_eq(inv_ui._objective_hud.get_objectives("completed").size(), 5, "Objectives tab lists all 5 completed objectives under Concluídos")
+	_assert_eq(inv_ui._objective_hud.get_objectives("active").size(), 0, "Objectives tab shows 0 active objectives once all are completed")
+	inv_ui.set_objectives_filter("completed")
+	_assert_eq(inv_ui.get_objectives_filter(), "completed", "Objectives tab switches to Concluídos filter")
+	inv_ui.set_objectives_filter("active")
+	_assert_eq(inv_ui.get_objectives_filter(), "active", "Objectives tab switches to Ativos filter")
+	inv_ui.set_objectives_filter("all")
+	var obj_tab_min_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
+	_assert_true(obj_tab_min_sz.x <= 440.0 and obj_tab_min_sz.y <= 255.0, "Inventory Objectives tab fits within 480x270 viewport (min=%s)" % str(obj_tab_min_sz))
+	inv_ui.set_inventory_tab("important")
+	_assert_eq(inv_ui._tab_important_btn.text, "Importantes", "Important Items tab displays clean title without parentheses counter")
+	_assert_eq(inv_ui._objectives_section._filter_active_btn.text, "Ativos", "Objectives Ativos filter has no parentheses counter")
+	_assert_eq(inv_ui._objectives_section._filter_completed_btn.text, "Concluídos", "Objectives Concluídos filter has no parentheses counter")
+	_assert_eq(inv_ui._objectives_section._filter_all_btn.text, "Todos", "Objectives Todos filter has no parentheses counter")
 	inv_ui.reread_important_item("letter_north_gate")
 	_assert_true(inv_ui._letter_reader.is_open() and inv_ui.is_cursor_ui_open(), "Re-reading letter from Important Items opens LoreReaderModal")
 	var esc_reread := InputEventAction.new()

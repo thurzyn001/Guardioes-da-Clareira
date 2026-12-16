@@ -1,12 +1,17 @@
 extends CanvasLayer
 ## Cozy HUD with bottom hotbar, E-toggled inventory panel, Primeiros Passos tracker, and Pause controller.
 
-const SLOT_SIZE := Vector2(24, 24)
-const INV_CONTENT_WIDTH := 228.0
+const SLOT_SIZE := Vector2(28, 28)
+const HOTBAR_SLOT_SIZE := Vector2(24, 24)
+const INV_CONTENT_WIDTH := 376.0
 const PauseCtrl := preload("res://scripts/pause_menu_controller.gd")
 const ObjHud := preload("res://scripts/objective_hud.gd")
 const ReaderModalScript := preload("res://scripts/lore_reader_modal.gd")
 const LocatorHudScript := preload("res://scripts/lore_locator_hud.gd")
+const IntroSeqScript := preload("res://scripts/intro_sequence.gd")
+const ObjectivesTabScript := preload("res://scripts/inventory_objectives_tab.gd")
+const CraftingTabScript := preload("res://scripts/inventory_crafting_tab.gd")
+const CharacterTabScript := preload("res://scripts/inventory_character_tab.gd")
 const DEFAULT_LETTER_ICON := preload("res://assets/sprites/lore_letter.png")
 
 var _hotbar_buttons: Array[InventorySlotButton] = []
@@ -17,11 +22,19 @@ var _selected_important_id: String = ""
 
 var _hotbar_box: HBoxContainer
 var _equipped_label: Label
+var _inv_backdrop: ColorRect
 var _inventory_panel: PanelContainer
 var _tab_backpack_btn: Button
+var _tab_character_btn: Button
+var _tab_crafting_btn: Button
 var _tab_important_btn: Button
+var _tab_objectives_btn: Button
 var _backpack_section: VBoxContainer
+var _backpack_hint_lbl: Label
+var _character_section: InventoryCharacterTab
+var _crafting_section: InventoryCraftingTab
 var _important_section: VBoxContainer
+var _objectives_section: InventoryObjectivesTab
 var _imp_summary_lbl: Label
 var _imp_list: VBoxContainer
 var _imp_empty_lbl: Label
@@ -33,6 +46,7 @@ var _objective_hud: ObjHud
 var _dev_music_panel: DevMusicPanel
 var _letter_reader: LoreReaderModal
 var _lore_locator: LoreLocatorHud
+var _intro_sequence: IntroSequence
 var _inv_grid: GridContainer
 var _detail_name: Label
 var _detail_desc: Label
@@ -54,9 +68,11 @@ func _ready() -> void:
 	Inventory.selected_slot_changed.connect(_on_selected_changed)
 	Inventory.inventory_toggled.connect(_on_inventory_toggled)
 	Inventory.important_items_changed.connect(_refresh_important_items)
+	Inventory.equipment_changed.connect(_refresh_all)
 
 	_refresh_all()
 	_refresh_important_items()
+	_refresh_objectives_tab()
 	_on_inventory_toggled(Inventory.is_inventory_open)
 
 
@@ -69,11 +85,14 @@ func _exit_tree() -> void:
 		Inventory.inventory_toggled.disconnect(_on_inventory_toggled)
 	if Inventory.important_items_changed.is_connected(_refresh_important_items):
 		Inventory.important_items_changed.disconnect(_refresh_important_items)
+	if Inventory.equipment_changed.is_connected(_refresh_all):
+		Inventory.equipment_changed.disconnect(_refresh_all)
 
 
 func is_cursor_ui_open() -> bool:
 	var reader_open := _letter_reader != null and _letter_reader.is_open()
-	return Inventory.is_inventory_open or get_tree().paused or reader_open or (_dev_music_panel != null and _dev_music_panel.visible)
+	var intro_active := _intro_sequence != null and _intro_sequence.is_active()
+	return Inventory.is_inventory_open or get_tree().paused or reader_open or intro_active or (_dev_music_panel != null and _dev_music_panel.visible)
 
 
 func get_active_tab() -> String:
@@ -81,19 +100,42 @@ func get_active_tab() -> String:
 
 
 func set_inventory_tab(tab_name: String) -> void:
-	var normalized := "important" if tab_name == "important" else "backpack"
+	var normalized := "backpack"
+	if tab_name in ["backpack", "character", "crafting", "important", "objectives"]:
+		normalized = tab_name
 	_active_tab = normalized
 	_move_source_index = -1
 	if _backpack_section:
 		_backpack_section.visible = (normalized == "backpack")
+	if _character_section:
+		_character_section.visible = (normalized == "character")
+	if _crafting_section:
+		_crafting_section.visible = (normalized == "crafting")
 	if _important_section:
 		_important_section.visible = (normalized == "important")
+	if _objectives_section:
+		_objectives_section.visible = (normalized == "objectives")
 	_apply_tab_styles()
 	if normalized == "important":
 		_refresh_important_items()
+	elif normalized == "objectives":
+		_refresh_objectives_tab()
+	elif normalized == "character" and _character_section:
+		_character_section.refresh()
+	elif normalized == "crafting" and _crafting_section:
+		_crafting_section.refresh()
 	else:
 		_update_detail_text(Inventory.selected_hotbar_index)
 		_refresh_all()
+
+
+func set_objectives_filter(mode: String) -> void:
+	if _objectives_section:
+		_objectives_section.set_filter_mode(mode, _objective_hud)
+
+
+func get_objectives_filter() -> String:
+	return _objectives_section.get_filter_mode() if _objectives_section else "all"
 
 
 func open_important_items_tab() -> void:
@@ -109,6 +151,8 @@ func get_inventory_panel_min_size() -> Vector2:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _intro_sequence and _intro_sequence.is_active():
+		return
 	if _letter_reader and _letter_reader.is_open():
 		return
 	var player := get_tree().get_first_node_in_group("player")
@@ -235,31 +279,51 @@ func _build_ui() -> void:
 		_hotbar_box.add_child(btn)
 		_hotbar_buttons.append(btn)
 
-	# Centered Inventory Window (E)
+	# Centered Semi-Transparent Inventory Window (E)
+	_inv_backdrop = ColorRect.new()
+	_inv_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_inv_backdrop.color = Color(0.07, 0.05, 0.09, 0.34)
+	_inv_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_inv_backdrop.visible = false
+	root.add_child(_inv_backdrop)
+
 	var inv_center := CenterContainer.new()
 	inv_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	inv_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(inv_center)
 
-	_inventory_panel = _make_panel(Color(0.19, 0.13, 0.17, 0.96), Color(0.84, 0.69, 0.56, 1.0))
+	_inventory_panel = _make_panel(Color(0.16, 0.11, 0.15, 0.78), Color(0.86, 0.72, 0.56, 0.92))
 	inv_center.add_child(_inventory_panel)
 
 	var inv_vbox := VBoxContainer.new()
-	inv_vbox.custom_minimum_size = Vector2(INV_CONTENT_WIDTH, 0)
+	inv_vbox.custom_minimum_size = Vector2(INV_CONTENT_WIDTH, 186)
 	inv_vbox.add_theme_constant_override("separation", 5)
 	_inventory_panel.add_child(inv_vbox)
 
-	# Tab Switcher Row + Close button
+	# Tab Switcher Row + Close button (no counters in parentheses)
 	var tab_row := HBoxContainer.new()
-	tab_row.add_theme_constant_override("separation", 4)
+	tab_row.add_theme_constant_override("separation", 3)
 	inv_vbox.add_child(tab_row)
 
-	_tab_backpack_btn = _make_tab_button("Mochila", set_inventory_tab.bind("backpack"), 82.0)
+	_tab_backpack_btn = _make_tab_button("Mochila", set_inventory_tab.bind("backpack"), 64.0)
+	_tab_backpack_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tab_row.add_child(_tab_backpack_btn)
 
-	_tab_important_btn = _make_tab_button("Importantes (0)", set_inventory_tab.bind("important"), 118.0)
+	_tab_character_btn = _make_tab_button("Você", set_inventory_tab.bind("character"), 54.0)
+	_tab_character_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_row.add_child(_tab_character_btn)
+
+	_tab_crafting_btn = _make_tab_button("Crafting", set_inventory_tab.bind("crafting"), 66.0)
+	_tab_crafting_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_row.add_child(_tab_crafting_btn)
+
+	_tab_important_btn = _make_tab_button("Importantes", set_inventory_tab.bind("important"), 78.0)
 	_tab_important_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tab_row.add_child(_tab_important_btn)
+
+	_tab_objectives_btn = _make_tab_button("Objetivos", set_inventory_tab.bind("objectives"), 70.0)
+	_tab_objectives_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_row.add_child(_tab_objectives_btn)
 
 	var close_inv_btn := SettingsPanels.make_button("X", func() -> void:
 		Inventory.toggle_inventory(0)
@@ -272,13 +336,19 @@ func _build_ui() -> void:
 	_backpack_section.add_theme_constant_override("separation", 5)
 	inv_vbox.add_child(_backpack_section)
 
+	_backpack_hint_lbl = Label.new()
+	_backpack_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_backpack_hint_lbl.add_theme_font_size_override("font_size", 7)
+	_backpack_hint_lbl.add_theme_color_override("font_color", Color(0.88, 0.82, 0.72, 0.94))
+	_backpack_section.add_child(_backpack_hint_lbl)
+
 	var grid_center := CenterContainer.new()
 	_backpack_section.add_child(grid_center)
 
 	_inv_grid = GridContainer.new()
 	_inv_grid.columns = Inventory.HOTBAR_SIZE
-	_inv_grid.add_theme_constant_override("h_separation", 3)
-	_inv_grid.add_theme_constant_override("v_separation", 3)
+	_inv_grid.add_theme_constant_override("h_separation", 4)
+	_inv_grid.add_theme_constant_override("v_separation", 4)
 	grid_center.add_child(_inv_grid)
 
 	for i in range(Inventory.TOTAL_SLOTS):
@@ -300,7 +370,19 @@ func _build_ui() -> void:
 	_detail_desc.add_theme_color_override("font_color", Color(0.92, 0.89, 0.86, 1.0))
 	_backpack_section.add_child(_detail_desc)
 
-	# Section 2: Itens Importantes (Cartas, Chaves, Relíquias)
+	# Section 2: Você (Mãos, Armaduras, Acessórios e Slot de Mochila)
+	_character_section = CharacterTabScript.new()
+	_character_section.setup(INV_CONTENT_WIDTH)
+	_character_section.visible = false
+	inv_vbox.add_child(_character_section)
+
+	# Section 3: Crafting (Lista de receitas e requisitos)
+	_crafting_section = CraftingTabScript.new()
+	_crafting_section.setup(INV_CONTENT_WIDTH)
+	_crafting_section.visible = false
+	inv_vbox.add_child(_crafting_section)
+
+	# Section 4: Itens Importantes (Cartas, Chaves, Relíquias)
 	_important_section = VBoxContainer.new()
 	_important_section.add_theme_constant_override("separation", 4)
 	_important_section.visible = false
@@ -312,7 +394,7 @@ func _build_ui() -> void:
 	_important_section.add_child(_imp_summary_lbl)
 
 	var imp_scroll := ScrollContainer.new()
-	imp_scroll.custom_minimum_size = Vector2(INV_CONTENT_WIDTH, 76)
+	imp_scroll.custom_minimum_size = Vector2(INV_CONTENT_WIDTH, 102)
 	imp_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	imp_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_important_section.add_child(imp_scroll)
@@ -369,6 +451,12 @@ func _build_ui() -> void:
 	_imp_reread_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	imp_detail_row.add_child(_imp_reread_btn)
 
+	# Section 3: Objetivos (Ativos / Concluídos / Todos)
+	_objectives_section = ObjectivesTabScript.new()
+	_objectives_section.setup(INV_CONTENT_WIDTH, _tab_active_style, _tab_idle_style)
+	_objectives_section.visible = false
+	inv_vbox.add_child(_objectives_section)
+
 	_lore_locator = LocatorHudScript.new()
 	add_child(_lore_locator)
 
@@ -377,7 +465,13 @@ func _build_ui() -> void:
 	add_child(_letter_reader)
 
 	_objective_hud = ObjHud.new()
+	_objective_hud.objectives_changed.connect(_refresh_objectives_tab)
 	root.add_child(_objective_hud)
+
+	_intro_sequence = IntroSeqScript.new()
+	_intro_sequence.intro_started.connect(_sync_objective_hud_visibility)
+	_intro_sequence.intro_finished.connect(_sync_objective_hud_visibility)
+	add_child(_intro_sequence)
 
 	_pause_controller = PauseCtrl.new()
 	_pause_controller.pause_toggled.connect(_on_pause_toggled)
@@ -398,8 +492,13 @@ func _on_pause_toggled(is_paused: bool) -> void:
 			_letter_reader.close()
 		if _dev_music_panel and _dev_music_panel.visible:
 			_dev_music_panel.close_panel()
+	_sync_objective_hud_visibility()
+
+
+func _sync_objective_hud_visibility() -> void:
 	if _objective_hud:
-		_objective_hud.set_externally_hidden(is_paused or Inventory.is_inventory_open)
+		var intro_active := _intro_sequence != null and _intro_sequence.is_active()
+		_objective_hud.set_externally_hidden(get_tree().paused or Inventory.is_inventory_open or intro_active)
 
 
 func _make_tab_button(label_text: String, callback: Callable, width: float) -> Button:
@@ -417,23 +516,37 @@ func _make_tab_button(label_text: String, callback: Callable, width: float) -> B
 
 
 func _apply_tab_styles() -> void:
-	if _tab_backpack_btn:
-		var s := _tab_active_style if _active_tab == "backpack" else _tab_idle_style
-		_tab_backpack_btn.add_theme_stylebox_override("normal", s)
-		_tab_backpack_btn.add_theme_stylebox_override("hover", _tab_active_style)
-		_tab_backpack_btn.add_theme_stylebox_override("pressed", _tab_active_style)
-	if _tab_important_btn:
-		var s2 := _tab_active_style if _active_tab == "important" else _tab_idle_style
-		_tab_important_btn.add_theme_stylebox_override("normal", s2)
-		_tab_important_btn.add_theme_stylebox_override("hover", _tab_active_style)
-		_tab_important_btn.add_theme_stylebox_override("pressed", _tab_active_style)
+	var tab_pairs := [
+		[_tab_backpack_btn, "backpack"],
+		[_tab_character_btn, "character"],
+		[_tab_crafting_btn, "crafting"],
+		[_tab_important_btn, "important"],
+		[_tab_objectives_btn, "objectives"],
+	]
+	for pair in tab_pairs:
+		var btn: Button = pair[0]
+		var tab_id: String = pair[1]
+		if btn:
+			var s := _tab_active_style if _active_tab == tab_id else _tab_idle_style
+			btn.add_theme_stylebox_override("normal", s)
+			btn.add_theme_stylebox_override("hover", _tab_active_style)
+			btn.add_theme_stylebox_override("pressed", _tab_active_style)
+
+
+func _refresh_objectives_tab() -> void:
+	if _objective_hud == null:
+		return
+	if _tab_objectives_btn:
+		_tab_objectives_btn.text = "Objetivos"
+	if _objectives_section:
+		_objectives_section.refresh_from(_objective_hud)
 
 
 func _refresh_important_items() -> void:
 	var items := Inventory.get_important_items()
 	var letter_count := Inventory.get_important_item_count("letter")
 	if _tab_important_btn:
-		_tab_important_btn.text = "Importantes (%d)" % items.size()
+		_tab_important_btn.text = "Importantes"
 	if _imp_summary_lbl:
 		_imp_summary_lbl.text = "Cartas e Itens-Chave  •  %d cartas guardadas" % letter_count
 
@@ -598,7 +711,7 @@ func _create_slot_button(slot_index: int, is_hotbar: bool) -> InventorySlotButto
 	var btn := InventorySlotButton.new()
 	btn.slot_index = slot_index
 	btn.on_drop_callback = _on_slot_dropped
-	btn.custom_minimum_size = SLOT_SIZE
+	btn.custom_minimum_size = HOTBAR_SLOT_SIZE if is_hotbar else SLOT_SIZE
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.pressed.connect(_on_slot_pressed.bind(slot_index, is_hotbar))
 	btn.mouse_entered.connect(_on_slot_hovered.bind(slot_index))
@@ -679,19 +792,26 @@ func _on_selected_changed(_slot_index: int) -> void:
 
 func _on_inventory_toggled(is_open: bool) -> void:
 	_move_source_index = -1
+	if _inv_backdrop:
+		_inv_backdrop.visible = is_open
 	_inventory_panel.visible = is_open
 	if is_open:
 		if _dev_music_panel and _dev_music_panel.visible:
 			_dev_music_panel.close_panel()
 		if _active_tab == "important":
 			_refresh_important_items()
+		elif _active_tab == "objectives":
+			_refresh_objectives_tab()
+		elif _active_tab == "character" and _character_section:
+			_character_section.refresh()
+		elif _active_tab == "crafting" and _crafting_section:
+			_crafting_section.refresh()
 		else:
 			_update_detail_text(Inventory.selected_hotbar_index)
 	else:
 		if _letter_reader and _letter_reader.is_open():
 			_letter_reader.close()
-	if _objective_hud:
-		_objective_hud.set_externally_hidden(is_open or get_tree().paused)
+	_sync_objective_hud_visibility()
 	_refresh_all()
 
 
@@ -699,11 +819,26 @@ func _refresh_all() -> void:
 	for i in range(Inventory.HOTBAR_SIZE):
 		_update_slot_button(_hotbar_buttons[i], i, i == Inventory.selected_hotbar_index, i == _move_source_index)
 
+	var active_limit := Inventory.get_active_slot_count()
 	for i in range(Inventory.TOTAL_SLOTS):
-		_update_slot_button(_inv_buttons[i], i, i == Inventory.selected_hotbar_index, i == _move_source_index)
+		var slot_btn := _inv_buttons[i]
+		slot_btn.visible = (i < active_limit)
+		if slot_btn.visible:
+			_update_slot_button(slot_btn, i, i == Inventory.selected_hotbar_index, i == _move_source_index)
+
+	if _backpack_hint_lbl:
+		if Inventory.has_backpack_equipped():
+			_backpack_hint_lbl.text = "Mochila equipada — 3 fileiras (18 slots)"
+		else:
+			_backpack_hint_lbl.text = "Sem mochila equipada — apenas 1 fileira (6 slots)"
 
 	var equipped := Inventory.get_equipped_item()
 	_equipped_label.text = equipped.display_name if equipped else "Mão livre"
+
+	if _character_section:
+		_character_section.refresh()
+	if _crafting_section:
+		_crafting_section.refresh()
 
 
 func _update_slot_button(btn: InventorySlotButton, slot_index: int, is_selected: bool, is_move_source: bool) -> void:

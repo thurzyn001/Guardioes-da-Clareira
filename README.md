@@ -12,12 +12,13 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 
 - Movimentação top-down com corrida, agachamento, pulo, sentar e dormir
 - Stamina consumida por ações e corrida
-- Ferramentas iniciais: espada, picareta e machado de pedra
-- Árvores e pedras coletáveis, com respawn automático
-- Inventário com hotbar de 6 slots, mochila (18 slots) e seção **Importantes** para guardar e reler cartas e itens-chave
+- Ferramentas iniciais (espada, picareta e machado de pedra) guardadas em uma mochila deixada junto à *Carta do Último Vigia* na clareira (o jogador começa de mãos vazias)
+- Árvores (madeira, seiva e gravetos), pedras e tufos de grama (cortáveis com a espada) coletáveis, com respawn automático
+- Inventário ampliado e semitransparente com hotbar de 6 slots e abas **Mochila** (6 slots sem mochila ou 18 slots com a *Mochila do Vigia* equipada), **Você** (mãos, armaduras, face/acessórios e slot de mochila removível), **Crafting** (Baú, refinamento de Gravetos e Tocha Simples marcada como WIP), **Importantes** e **Objetivos** (com filtros **Ativos**, **Concluídos** e **Todos**)
 - Itens coletáveis no chão e empilhamento de recursos
 - Mundo povoado por pássaros, esquilos, guaxinins, borboletas, joaninhas e minhocas
-- Floresta profunda, muro de pedra, lanternas, 4 cartas poéticas deixadas em locais aleatórios (chão, muro, árvores e pedras), leitor em pergaminho de alta legibilidade, setas de localização por proximidade e checklist inicial (*Primeiros Passos*)
+- Sequência inicial ao clicar em **Iniciar**: o personagem acorda na relva, levanta e reflete sobre onde está e o que aconteceu
+- Floresta profunda, muro de pedra, lanternas, 4 cartas poéticas (com a *Carta do Portão* junto à entrada norte e as demais espalhadas longe do muro), leitor em pergaminho, setas de localização por proximidade e objetivos dinâmicos descobertos ao explorar a clareira
 - Player de música com 10 faixas, modos de reprodução, normalização de volume e painel de sons
 - Sons ambientes e efeitos sonoros com controle anti-empilhamento
 - Menu principal, pausa, controles, créditos e configurações de música/sons e vídeo/tela

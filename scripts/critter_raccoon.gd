@@ -121,7 +121,7 @@ func _process(delta: float) -> void:
 				_sprite.position.y = -5.0
 				z_index = 0
 				_tree_target = null
-				AudioManager.play_sfx("step", 0.20, -14.0)
+				_play_fauna_sfx("step", 0.20, -14.0)
 				_enter_sniff()
 		State.FLEE_RUN:
 			if _hide_target and is_instance_valid(_hide_target) and not (_hide_target is Harvestable and _hide_target._is_breaking):

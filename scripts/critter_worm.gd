@@ -26,7 +26,7 @@ func _ready() -> void:
 	_build_visuals()
 	_sprite.flip_h = randf() < 0.5
 	_sprite.play("emerge")
-	AudioManager.play_sfx("dust_off", 0.20, -16.0)
+	_play_fauna_sfx("dust_off", 0.20, -16.0)
 
 
 func _build_visuals() -> void:
@@ -135,7 +135,7 @@ func _begin_hole_dive(fast: bool) -> void:
 	_state = State.RETRACT
 	_sprite.speed_scale = 1.6 if fast else 1.0
 	_sprite.play("retract")
-	AudioManager.play_sfx("dust_off", 0.22, -15.0)
+	_play_fauna_sfx("dust_off", 0.22, -15.0)
 
 
 func _on_anim_finished() -> void:

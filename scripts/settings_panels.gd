@@ -277,7 +277,7 @@ static func create_sound_panel(on_back: Callable) -> PanelContainer:
 
 	var nature_channels := [
 		["sfx", "inv_move"],
-		["birds", "bird_1"],
+		["fauna", "bird_1"],
 		["wind", "wind_gust"],
 		["grass", "grass_swish"],
 		["leaves", "leaf_rustle"],

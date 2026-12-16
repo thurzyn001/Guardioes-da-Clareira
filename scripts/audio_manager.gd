@@ -1,5 +1,5 @@
 extends Node
-## Autoload managing multi-variant SFX pool, 6 independent audio buses, ambient wind/birds, and 10 music tracks.
+## Autoload managing multi-variant SFX pool, 6 independent audio buses, ambient wind/fauna, and 10 music tracks.
 
 signal settings_changed
 signal track_started(track_index: int, track_title: String)
@@ -80,7 +80,7 @@ func _ensure_buses() -> void:
 			var idx := AudioServer.bus_count
 			AudioServer.add_bus(idx)
 			AudioServer.set_bus_name(idx, bus_name)
-		# Nature buses (birds/wind/grass/leaves) feed into SFX, so the
+		# Nature buses (fauna/wind/grass/leaves) feed into SFX, so the
 		# "Efeitos (geral)" slider controls every effect at once while
 		# each nature slider stays as a relative trim.
 		AudioServer.set_bus_send(AudioServer.get_bus_index(bus_name), StringName(send_name))
@@ -149,9 +149,10 @@ func _on_bird_timer_timeout() -> void:
 	_schedule_next_bird()
 
 
-func play_sfx(sfx_id: String, pitch_jitter: float = 0.06, volume_db: float = 0.0) -> void:
+func play_sfx(sfx_id: String, pitch_jitter: float = 0.06, volume_db: float = 0.0, bus_override: StringName = &"") -> void:
+	var throttle_key := sfx_id if bus_override == &"" else "%s:%s" % [String(bus_override), sfx_id]
 	var now_ms := Time.get_ticks_msec()
-	if now_ms - int(_last_sfx_time_ms.get(sfx_id, -999)) < SFX_THROTTLE_MS:
+	if now_ms - int(_last_sfx_time_ms.get(throttle_key, -999)) < SFX_THROTTLE_MS:
 		return
 
 	var resolved_id := sfx_id
@@ -177,8 +178,8 @@ func play_sfx(sfx_id: String, pitch_jitter: float = 0.06, volume_db: float = 0.0
 		chosen = _sfx_pool[_sfx_pool_idx]
 		_sfx_pool_idx = (_sfx_pool_idx + 1) % _sfx_pool.size()
 
-	_last_sfx_time_ms[sfx_id] = now_ms
-	chosen.bus = entry["bus"]
+	_last_sfx_time_ms[throttle_key] = now_ms
+	chosen.bus = bus_override if bus_override != &"" else entry["bus"]
 	chosen.stream = entry["stream"]
 	chosen.volume_db = volume_db
 	chosen.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter) if pitch_jitter > 0.0 else 1.0

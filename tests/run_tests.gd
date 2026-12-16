@@ -4,6 +4,7 @@ extends SceneTree
 
 var _inv: Node
 var _display: Node
+var _audio: Node
 var _failures: Array[String] = []
 var _checks_run: int = 0
 
@@ -11,6 +12,7 @@ var _checks_run: int = 0
 func _initialize() -> void:
 	_inv = root.get_node("Inventory")
 	_display = root.get_node("DisplayManager")
+	_audio = root.get_node("AudioManager")
 	_run_all.call_deferred()
 
 
@@ -206,6 +208,33 @@ func _test_main_menu_and_resolutions() -> void:
 	_assert_true(menu._controls_panel.visible, "Controls panel opens cleanly")
 	menu._show_panel(menu._sound_panel)
 	_assert_true(menu._sound_panel.visible, "Sound panel opens cleanly")
+	_assert_true(_audio != null, "AudioManager autoload present")
+	_assert_true(_audio.CHANNEL_ORDER.has("fauna") and not _audio.CHANNEL_ORDER.has("birds"), "Audio catalog uses fauna channel instead of birds")
+	_assert_eq(_audio.get_channel_label("fauna"), "Fauna", "Fauna channel label is Fauna")
+	_assert_true(AudioServer.get_bus_index("Fauna") != -1, "Fauna audio bus exists")
+	_assert_eq(_audio._sfx_entries["bird_1"]["bus"], &"Fauna", "Bird SFX routes to Fauna bus")
+	var has_fauna_lbl := false
+	var has_birds_lbl := false
+	var sound_stack: Array[Node] = [menu._sound_panel]
+	while not sound_stack.is_empty():
+		var sn: Node = sound_stack.pop_back()
+		if sn is Label:
+			var ltxt := (sn as Label).text
+			if ltxt.begins_with("Fauna:"):
+				has_fauna_lbl = true
+			if ltxt.begins_with("Pássaros:"):
+				has_birds_lbl = true
+		for child in sn.get_children():
+			sound_stack.append(child)
+	_assert_true(has_fauna_lbl and not has_birds_lbl, "Sound panel displays Fauna slider instead of Pássaros")
+	_audio.play_sfx("dust_off", 0.0, -40.0, &"Fauna")
+	var fauna_routed := false
+	var expected_dust_stream: Variant = _audio._sfx_entries["dust_off"]["stream"]
+	for p in _audio._sfx_pool:
+		if p.bus == &"Fauna" and p.stream == expected_dust_stream:
+			fauna_routed = true
+			break
+	_assert_true(fauna_routed, "Critter SFX routes through Fauna bus via bus_override")
 	menu._show_panel(menu._display_panel)
 	_assert_true(menu._display_panel.visible, "Display panel opens cleanly")
 

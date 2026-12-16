@@ -4,12 +4,12 @@ extends RefCounted
 
 const AMBIENT_WIND_PATH := "res://assets/audio/ambient/wind_grass.wav"
 
-const CHANNEL_ORDER := ["music", "sfx", "birds", "wind", "grass", "leaves"]
+const CHANNEL_ORDER := ["music", "sfx", "fauna", "wind", "grass", "leaves"]
 
 const CHANNELS := {
 	"music": {"bus": "Music", "send": "Master", "label": "Música", "default_vol": 0.55},
 	"sfx": {"bus": "SFX", "send": "Master", "label": "Efeitos (geral)", "default_vol": 0.80},
-	"birds": {"bus": "Birds", "send": "SFX", "label": "Pássaros", "default_vol": 0.75},
+	"fauna": {"bus": "Fauna", "send": "SFX", "label": "Fauna", "default_vol": 0.75},
 	"wind": {"bus": "Wind", "send": "SFX", "label": "Vento", "default_vol": 0.70},
 	"grass": {"bus": "Grass", "send": "SFX", "label": "Grama", "default_vol": 0.75},
 	"leaves": {"bus": "Leaves", "send": "SFX", "label": "Folhas", "default_vol": 0.75},
@@ -41,12 +41,12 @@ const SFX_DEFS := {
 	"dust_off": {"path": "res://assets/audio/sfx/dust_off.wav", "bus": "SFX"},
 	"speech_blip": {"path": "res://assets/audio/sfx/speech_blip.wav", "bus": "SFX"},
 	"lantern_buzz": {"path": "res://assets/audio/ambient/lantern_buzz.wav", "bus": "SFX"},
-	"bird_1": {"path": "res://assets/audio/ambient/bird_1.wav", "bus": "Birds"},
-	"bird_2": {"path": "res://assets/audio/ambient/bird_2.wav", "bus": "Birds"},
-	"bird_3": {"path": "res://assets/audio/ambient/bird_3.wav", "bus": "Birds"},
-	"bird_4": {"path": "res://assets/audio/ambient/bird_4.wav", "bus": "Birds"},
-	"bird_5": {"path": "res://assets/audio/ambient/bird_5.wav", "bus": "Birds"},
-	"bird_6": {"path": "res://assets/audio/ambient/bird_6.wav", "bus": "Birds"},
+	"bird_1": {"path": "res://assets/audio/ambient/bird_1.wav", "bus": "Fauna"},
+	"bird_2": {"path": "res://assets/audio/ambient/bird_2.wav", "bus": "Fauna"},
+	"bird_3": {"path": "res://assets/audio/ambient/bird_3.wav", "bus": "Fauna"},
+	"bird_4": {"path": "res://assets/audio/ambient/bird_4.wav", "bus": "Fauna"},
+	"bird_5": {"path": "res://assets/audio/ambient/bird_5.wav", "bus": "Fauna"},
+	"bird_6": {"path": "res://assets/audio/ambient/bird_6.wav", "bus": "Fauna"},
 	"wind_gust": {"path": "res://assets/audio/ambient/wind_gust.wav", "bus": "Wind"},
 	"wind_gust_1": {"path": "res://assets/audio/ambient/wind_gust_1.wav", "bus": "Wind"},
 	"wind_gust_2": {"path": "res://assets/audio/ambient/wind_gust_2.wav", "bus": "Wind"},

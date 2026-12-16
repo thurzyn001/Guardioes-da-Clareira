@@ -39,6 +39,10 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+func _play_fauna_sfx(sfx_id: String, pitch_jitter: float = 0.18, volume_db: float = -14.0) -> void:
+	AudioManager.play_sfx(sfx_id, pitch_jitter, volume_db, &"Fauna")
+
+
 func _get_player() -> Node2D:
 	return get_tree().get_first_node_in_group("player") as Node2D
 

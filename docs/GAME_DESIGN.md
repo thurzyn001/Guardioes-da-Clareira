@@ -104,7 +104,7 @@ Formato planejado com versionamento de schema para evolução segura:
 - **Destaques:**
   - Mundo 2D em pixel art com física suave, movimentação em 8 direções, corrida, agachamento, pulo em pedras e descanso.
   - Fauna reativa (pássaros, esquilos, guaxinins, borboletas, joaninhas e minhocas) que reage à sua velocidade e postura.
-  - Trilha sonora original com 10 faixas e mixer independente para música, pássaros, vento, grama e folhas.
+  - Trilha sonora original com 10 faixas e mixer independente para música, fauna, vento, grama e folhas.
   - Mistério ambiental com placas de lore e fronteira iluminada ao norte.
 - **Checklist de mídia para captura:**
   1. Print da clareira ensolarada com jogador colhendo madeira e barra de estamina visível.

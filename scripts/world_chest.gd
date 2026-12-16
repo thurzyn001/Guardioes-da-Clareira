@@ -438,3 +438,42 @@ static func try_place_at(container: Node2D, player: Node2D, desired_pos: Vector2
 		var tw := chest.create_tween()
 		tw.tween_property(chest._sprite, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return chest
+
+
+func export_save_state() -> Dictionary:
+	var exported_slots: Array = []
+	for i in range(CHEST_SLOTS):
+		if i < slots.size() and not slots[i].is_empty():
+			exported_slots.append({
+				"item_id": String(slots[i].get("item_id", "")),
+				"count": maxi(1, int(slots[i].get("count", 1))),
+			})
+		else:
+			exported_slots.append({})
+	return {
+		"pos": [global_position.x, global_position.y],
+		"hp": _hp,
+		"slots": exported_slots,
+	}
+
+
+func import_save_state(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	slots.resize(CHEST_SLOTS)
+	for i in range(CHEST_SLOTS):
+		slots[i] = {}
+	var raw_slots: Variant = data.get("slots", [])
+	if raw_slots is Array:
+		for i in range(mini(CHEST_SLOTS, (raw_slots as Array).size())):
+			var entry: Variant = raw_slots[i]
+			if entry is Dictionary and not (entry as Dictionary).is_empty():
+				var item_id := String((entry as Dictionary).get("item_id", ""))
+				var count := int((entry as Dictionary).get("count", 0))
+				if count > 0 and Inventory.get_item_data(item_id) != null:
+					slots[i] = {"item_id": item_id, "count": count}
+	_hp = clampi(int(data.get("hp", max_hp)), 1, max_hp)
+	if _hp_bar_bg and _hp_bar_fill:
+		_hp_bar_bg.visible = _hp < max_hp and _hp > 0
+		_hp_bar_fill.size.x = floorf(12.0 * float(_hp) / float(maxi(1, max_hp)))
+	chest_changed.emit()

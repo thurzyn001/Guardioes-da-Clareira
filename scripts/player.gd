@@ -660,3 +660,47 @@ func _on_inventory_updated(_arg: Variant = null) -> void:
 func _on_equipment_updated() -> void:
 	_tools.refresh_offhand_item(Inventory.get_equipment_item_data("off_hand"), false)
 	_update_back_visuals(0.0, false)
+
+
+func export_save_state() -> Dictionary:
+	return {
+		"position": [global_position.x, global_position.y],
+		"stamina": _stamina_ctrl.current,
+		"is_exhausted": _stamina_ctrl.is_exhausted,
+		"body_sector": _anim.body_sector,
+	}
+
+
+func import_save_state(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	var raw_pos: Variant = data.get("position", null)
+	if raw_pos is Array and (raw_pos as Array).size() >= 2:
+		var px := clampf(float(raw_pos[0]), -465.0, 465.0)
+		var py := clampf(float(raw_pos[1]), -445.0, 465.0)
+		global_position = Vector2(px, py)
+	velocity = Vector2.ZERO
+	_is_acting = false
+	_is_crouching = false
+	_is_running = false
+	_is_sitting = false
+	_is_sleeping = false
+	_is_teetering = false
+	is_in_cutscene = false
+	is_reading_sign = false
+	is_using_chest = false
+
+	_stamina_ctrl.current = clampf(float(data.get("stamina", max_stamina)), 0.0, max_stamina)
+	_stamina_ctrl.is_exhausted = bool(data.get("is_exhausted", false))
+	_stamina_ctrl.regen_delay_timer = stamina_regen_delay if _stamina_ctrl.current < max_stamina else 0.0
+	_sync_stamina_ui()
+
+	_anim.body_sector = int(data.get("body_sector", 0))
+	_apply_body_orientation()
+	_anim.play_state_anim(anim_sprite, "idle", true)
+	_tools.refresh_equipped_tool(Inventory.get_equipped_item(), true)
+	_tools.refresh_offhand_item(Inventory.get_equipment_item_data("off_hand"), true)
+	_update_back_visuals(0.0, false)
+	if _placement_grid:
+		_placement_grid.refresh_now()
+	sit_state_changed.emit(false)

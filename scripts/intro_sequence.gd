@@ -148,6 +148,17 @@ func start_intro() -> void:
 		intro_finished.emit()
 		return
 
+	if SaveManager and SaveManager.should_skip_intro():
+		_phase = Phase.DONE
+		_active = false
+		visible = false
+		_dialog_anchor.visible = false
+		_fade_rect.visible = false
+		if "is_in_cutscene" in _player:
+			_player.is_in_cutscene = false
+		intro_finished.emit()
+		return
+
 	_active = true
 	_phase = Phase.WAKE_ANIM
 	visible = true
@@ -333,6 +344,9 @@ func finish_intro() -> void:
 			fx.target_zoom = 1.0
 
 	intro_finished.emit()
+	if SaveManager and not SaveManager.active_save_id.is_empty():
+		SaveManager.mark_intro_completed()
+		SaveManager.save_current_game.call_deferred()
 
 
 func _process(delta: float) -> void:

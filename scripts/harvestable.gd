@@ -115,6 +115,12 @@ func _update_hp_bar() -> void:
 	hp_bar_fill.size.x = floorf(12.0 * ratio)
 
 
+func set_saved_hp(saved_hp: int) -> void:
+	_hp = clampi(saved_hp, 1, max_hp)
+	if hp_bar_bg and hp_bar_fill:
+		_update_hp_bar()
+
+
 func _play_hit_feedback(hit_origin: Vector2) -> void:
 	hit_particles.restart()
 	hit_particles.emitting = true

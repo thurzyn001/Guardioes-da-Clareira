@@ -21,11 +21,33 @@ var letter_spawner: Node = null
 
 func _ready() -> void:
 	_rng.seed = 20261211
-	_spawn_initial_resources()
 	letter_spawner = LetterSpawnerScript.new()
 	letter_spawner.fixed_seed = letter_seed
 	add_child(letter_spawner)
+	if SaveManager and SaveManager.has_pending_world_load():
+		return
+	_spawn_initial_resources()
 	letter_spawner.spawn_letters(self)
+
+
+func spawn_saved_resource(kind: String, pos: Vector2, saved_hp: int = -1) -> Harvestable:
+	var scene := TREE_SCENE if kind == "tree" else ROCK_SCENE
+	var node: Harvestable = scene.instantiate()
+	node.position = pos
+	node.destroyed.connect(_on_resource_destroyed.bind(kind))
+	add_child(node)
+	if saved_hp > 0:
+		node.set_saved_hp(saved_hp)
+	return node
+
+
+func spawn_saved_grass(pos: Vector2) -> Node:
+	var tuft := GRASS_TUFT_SCENE.instantiate()
+	tuft.position = pos
+	if tuft.has_signal("cut"):
+		tuft.cut.connect(_on_grass_cut)
+	add_child(tuft)
+	return tuft
 
 
 func _spawn_initial_resources() -> void:

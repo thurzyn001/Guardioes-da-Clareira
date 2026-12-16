@@ -90,6 +90,14 @@ func _ready() -> void:
 	_refresh_objectives_tab()
 	_on_inventory_toggled(Inventory.is_inventory_open)
 
+	if _objective_hud:
+		_objective_hud.add_to_group("objective_hud")
+	if SaveManager:
+		if SaveManager.has_pending_load():
+			SaveManager.apply_pending_load.call_deferred(get_parent())
+		elif not SaveManager.active_save_id.is_empty():
+			SaveManager.save_current_game.call_deferred(get_parent())
+
 
 func _exit_tree() -> void:
 	if Inventory.inventory_changed.is_connected(_refresh_all):

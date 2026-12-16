@@ -713,3 +713,78 @@ func get_important_item_count(category_filter: String = "") -> int:
 		if String(item.get("category", "")) == category_filter:
 			count += 1
 	return count
+
+
+func export_save_state() -> Dictionary:
+	var exported_slots: Array = []
+	for i in range(TOTAL_SLOTS):
+		if i < slots.size() and not slots[i].is_empty():
+			exported_slots.append({
+				"item_id": String(slots[i].get("item_id", "")),
+				"count": maxi(1, int(slots[i].get("count", 1))),
+			})
+		else:
+			exported_slots.append({})
+
+	var exported_eq: Dictionary = {}
+	var exported_eq_counts: Dictionary = {}
+	for eq_slot in EQUIPMENT_SLOTS:
+		exported_eq[eq_slot] = String(equipment.get(eq_slot, ""))
+		exported_eq_counts[eq_slot] = int(equipment_counts.get(eq_slot, 0))
+
+	var exported_important: Array = []
+	for item in important_items:
+		exported_important.append(item.duplicate(true))
+
+	return {
+		"selected_hotbar_index": selected_hotbar_index,
+		"slots": exported_slots,
+		"equipment": exported_eq,
+		"equipment_counts": exported_eq_counts,
+		"important_items": exported_important,
+	}
+
+
+func import_save_state(data: Dictionary) -> void:
+	is_inventory_open = false
+	selected_hotbar_index = clampi(int(data.get("selected_hotbar_index", 0)), 0, HOTBAR_SIZE - 1)
+
+	slots.resize(TOTAL_SLOTS)
+	for i in range(TOTAL_SLOTS):
+		slots[i] = {}
+	var raw_slots: Variant = data.get("slots", [])
+	if raw_slots is Array:
+		for i in range(mini(TOTAL_SLOTS, (raw_slots as Array).size())):
+			var entry: Variant = raw_slots[i]
+			if entry is Dictionary and not (entry as Dictionary).is_empty():
+				var item_id := String((entry as Dictionary).get("item_id", ""))
+				var count := int((entry as Dictionary).get("count", 0))
+				if count > 0 and _registry.has(item_id):
+					slots[i] = {"item_id": item_id, "count": count}
+
+	equipment.clear()
+	equipment_counts.clear()
+	var raw_eq: Variant = data.get("equipment", {})
+	var raw_eq_counts: Variant = data.get("equipment_counts", {})
+	for eq_slot in EQUIPMENT_SLOTS:
+		var item_id := String(raw_eq.get(eq_slot, "")) if raw_eq is Dictionary else ""
+		var count := int(raw_eq_counts.get(eq_slot, 0)) if raw_eq_counts is Dictionary else 0
+		if not item_id.is_empty() and _registry.has(item_id):
+			equipment[eq_slot] = item_id
+			equipment_counts[eq_slot] = maxi(1, count)
+		else:
+			equipment[eq_slot] = ""
+			equipment_counts[eq_slot] = 0
+
+	important_items.clear()
+	var raw_imp: Variant = data.get("important_items", [])
+	if raw_imp is Array:
+		for item in raw_imp:
+			if item is Dictionary and not String((item as Dictionary).get("id", "")).is_empty():
+				important_items.append((item as Dictionary).duplicate(true))
+
+	inventory_changed.emit()
+	selected_slot_changed.emit(selected_hotbar_index)
+	inventory_toggled.emit(false)
+	important_items_changed.emit()
+	equipment_changed.emit()

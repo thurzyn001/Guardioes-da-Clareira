@@ -21,6 +21,7 @@ config/windows_native_icon="res://assets/icon.ico"
 Inventory="*res://scripts/inventory_manager.gd"
 AudioManager="*res://scripts/audio_manager.gd"
 DisplayManager="*res://scripts/display_manager.gd"
+SaveManager="*res://scripts/save_manager.gd"
 
 [display]
 

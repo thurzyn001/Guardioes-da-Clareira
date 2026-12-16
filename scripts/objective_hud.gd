@@ -522,3 +522,76 @@ func _apply_step_label(lbl: Label, done: bool, text_body: String) -> void:
 		"font_color",
 		Color(0.58, 0.90, 0.56, 1.0) if done else Color(0.95, 0.92, 0.86, 1.0)
 	)
+
+
+func export_save_state() -> Dictionary:
+	var disc: Array = []
+	for obj_id in _discovered_ids:
+		disc.append(obj_id)
+	return {
+		"discovered_ids": disc,
+		"done_map": _done_map.duplicate(true),
+		"sticky_done": _sticky_done.duplicate(true),
+		"hud_dismissed_map": _hud_dismissed_map.duplicate(true),
+		"gate_explored": _gate_explored,
+		"best_grass": _best_grass,
+		"best_sap": _best_sap,
+		"best_stick": _best_stick,
+		"dismissed": _dismissed,
+	}
+
+
+func import_save_state(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	if _rows_box:
+		for child in _rows_box.get_children():
+			child.queue_free()
+	_row_labels.clear()
+	_complete_timers.clear()
+	_discovered_ids.clear()
+	_done_map.clear()
+	_sticky_done.clear()
+	_hud_dismissed_map.clear()
+
+	var raw_disc: Variant = data.get("discovered_ids", [])
+	if raw_disc is Array:
+		for entry in raw_disc:
+			var obj_id := String(entry)
+			if not obj_id.is_empty() and not _discovered_ids.has(obj_id):
+				_discovered_ids.append(obj_id)
+	if _discovered_ids.is_empty():
+		_discovered_ids.append("explore_clearing")
+
+	var raw_done: Variant = data.get("done_map", {})
+	if raw_done is Dictionary:
+		for k in (raw_done as Dictionary).keys():
+			_done_map[String(k)] = bool((raw_done as Dictionary)[k])
+
+	var raw_sticky: Variant = data.get("sticky_done", {})
+	if raw_sticky is Dictionary:
+		for k in (raw_sticky as Dictionary).keys():
+			_sticky_done[String(k)] = bool((raw_sticky as Dictionary)[k])
+
+	var raw_hud_dismissed: Variant = data.get("hud_dismissed_map", {})
+	if raw_hud_dismissed is Dictionary:
+		for k in (raw_hud_dismissed as Dictionary).keys():
+			if bool((raw_hud_dismissed as Dictionary)[k]):
+				_hud_dismissed_map[String(k)] = true
+
+	_gate_explored = bool(data.get("gate_explored", false))
+	_best_grass = int(data.get("best_grass", 0))
+	_best_sap = int(data.get("best_sap", 0))
+	_best_stick = int(data.get("best_stick", 0))
+	_dismissed = bool(data.get("dismissed", false))
+	_fade_started = _dismissed
+	_last_inventory_sig = ""
+	modulate.a = 0.0 if _dismissed else 1.0
+
+	for obj_id in _discovered_ids:
+		var lbl := _ensure_row_label(obj_id)
+		lbl.visible = not bool(_hud_dismissed_map.get(obj_id, false))
+		lbl.modulate = Color(1.0, 1.0, 1.0, 1.0)
+
+	_bind_signs()
+	refresh()

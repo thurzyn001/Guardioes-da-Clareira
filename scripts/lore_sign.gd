@@ -210,7 +210,7 @@ func _process(delta: float) -> void:
 		_prompt_label.visible = false
 	else:
 		var dist := player.global_position.distance_to(global_position)
-		var reading_other: bool = player.get("is_reading_sign") == true and not _is_open
+		var reading_other: bool = (player.get("is_reading_sign") == true and not _is_open) or player.get("is_in_cutscene") == true
 		_player_near = dist <= 36.0 and not _is_open and not Inventory.is_inventory_open and not get_tree().paused and not reading_other
 		_prompt_label.visible = _player_near
 		if _player_near:
@@ -229,7 +229,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	var player := get_tree().get_first_node_in_group("player")
-	if player and player.get("is_reading_sign") == true:
+	if player and (player.get("is_reading_sign") == true or player.get("is_in_cutscene") == true):
 		return
 
 	var clicked_sign := false

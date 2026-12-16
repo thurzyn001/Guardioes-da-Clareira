@@ -1,17 +1,22 @@
 class_name GrassTuft
 extends Area2D
-## Frame-by-frame pixel-art grass tuft with idle breeze, brush, and swirl animations.
+## Frame-by-frame pixel-art grass tuft with idle breeze, brush, swirl animations, and sword cutting.
+
+signal cut(node: GrassTuft)
 
 const GRASS_SHEET := preload("res://assets/sprites/grass_tuft_sheet.png")
+const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 
 static var _shared_frames: SpriteFrames = null
 
 @onready var anim_sprite: AnimatedSprite2D = $AnimatedSprite2D
 
 var _cooldown: float = 0.0
+var _is_cut: bool = false
 
 
 func _ready() -> void:
+	collision_layer = 64
 	add_to_group("grass_tufts")
 	anim_sprite.sprite_frames = _get_or_build_frames()
 	anim_sprite.animation_finished.connect(_on_animation_finished)
@@ -73,6 +78,36 @@ func gust_sway(dir_x: float, is_swirl: bool = false) -> void:
 	anim_sprite.speed_scale = 1.0
 	anim_sprite.play("whirl" if is_swirl else "brush")
 	AudioManager.play_sfx("grass_swish", 0.12, -11.0)
+
+
+func cut_with_sword(hit_origin: Vector2) -> bool:
+	if _is_cut or not is_inside_tree():
+		return false
+	_is_cut = true
+	monitoring = false
+	monitorable = false
+	AudioManager.play_sfx("grass_swish", 0.16, -4.0)
+
+	var container := get_parent()
+	if container:
+		var drop_count := randi_range(1, 2)
+		var push_dir := (global_position - hit_origin).normalized()
+		if push_dir == Vector2.ZERO:
+			push_dir = Vector2.RIGHT
+		for i in range(drop_count):
+			var pickup := PICKUP_SCENE.instantiate()
+			pickup.global_position = global_position + Vector2(randf_range(-3.0, 3.0), randf_range(-2.0, 2.0))
+			var dir := push_dir.rotated(randf_range(-0.65, 0.65))
+			pickup.setup("grass", 1, dir)
+			container.call_deferred("add_child", pickup)
+
+	cut.emit(self)
+
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(anim_sprite, "scale", Vector2(1.25, 0.2), 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(anim_sprite, "modulate:a", 0.0, 0.14)
+	tw.chain().tween_callback(queue_free)
+	return true
 
 
 func _on_animation_finished() -> void:

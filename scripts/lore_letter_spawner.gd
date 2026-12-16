@@ -5,6 +5,9 @@ extends Node
 
 const LetterCatalog := preload("res://scripts/lore_letter_catalog.gd")
 const LoreSignScript := preload("res://scripts/lore_sign.gd")
+const StarterBackpackScript := preload("res://scripts/starter_backpack.gd")
+
+const NORTH_WALL_Y := -454.0
 
 @export var fixed_seed: int = 0
 @export var min_letter_spacing: float = 95.0
@@ -66,6 +69,9 @@ func spawn_letters(container: Node2D) -> Array[Node2D]:
 		letter_node.attach_to_anchor(chosen, _rng)
 		spawned.append(letter_node)
 
+		if bool(letter.get("spawns_starter_backpack", false)):
+			_spawn_starter_backpack_for_letter(container, letter_node, chosen)
+
 		var pos: Vector2 = chosen.get("world_pos", letter_node.global_position)
 		used_positions.append(pos)
 		var kind := String(chosen.get("kind", "ground"))
@@ -73,6 +79,49 @@ func spawn_letters(container: Node2D) -> Array[Node2D]:
 			used_kinds.append(kind)
 
 	return spawned
+
+
+func _spawn_starter_backpack_for_letter(container: Node2D, letter_node: Node2D, anchor: Dictionary) -> Node2D:
+	var kind := String(anchor.get("kind", "ground"))
+	var base_pos: Vector2 = anchor.get("world_pos", letter_node.global_position)
+	var offsets: Array[Vector2] = []
+	match kind:
+		"wall":
+			offsets = [Vector2(14.0, 10.0), Vector2(-14.0, 10.0), Vector2(0.0, 12.0)]
+		"tree":
+			offsets = [Vector2(14.0, 5.0), Vector2(-14.0, 5.0), Vector2(0.0, 12.0)]
+		"rock":
+			offsets = [Vector2(14.0, 4.0), Vector2(-14.0, 4.0), Vector2(0.0, 11.0)]
+		_:
+			offsets = [Vector2(13.0, 2.0), Vector2(-13.0, 2.0), Vector2(0.0, 11.0)]
+
+	var chosen_pos := Vector2(
+		clampf(base_pos.x + offsets[0].x, -455.0, 455.0),
+		clampf(base_pos.y + offsets[0].y, -440.0, 455.0)
+	)
+	for off in offsets:
+		var cand := Vector2(
+			clampf(base_pos.x + off.x, -455.0, 455.0),
+			clampf(base_pos.y + off.y, -440.0, 455.0)
+		)
+		var clear := true
+		for child in container.get_children():
+			if child is Harvestable and is_instance_valid(child):
+				if (child as Node2D).global_position.distance_to(cand) < 13.0:
+					clear = false
+					break
+		if clear:
+			chosen_pos = cand
+			break
+
+	var backpack := StarterBackpackScript.new()
+	backpack.setup("watcher_backpack", ["stone_sword", "stone_pickaxe", "stone_axe"], letter_node)
+	container.add_child(backpack)
+	if backpack.is_inside_tree():
+		backpack.global_position = chosen_pos
+	else:
+		backpack.position = chosen_pos
+	return backpack
 
 
 func _collect_anchor_zones(container: Node2D) -> Dictionary:
@@ -144,10 +193,10 @@ func _sample_ground_anchors(container: Node2D) -> Array[Dictionary]:
 		Vector2(_rng.randf_range(48.0, 135.0), _rng.randf_range(-428.0, -325.0)),
 	]
 	for _i in range(48):
-		candidates.append(Vector2(_rng.randf_range(-390.0, 390.0), _rng.randf_range(-380.0, 390.0)))
+		candidates.append(Vector2(_rng.randf_range(-390.0, 390.0), _rng.randf_range(-200.0, 390.0)))
 
 	for pos in candidates:
-		if results.size() >= 18:
+		if results.size() >= 24:
 			break
 		if pos.distance_to(player_pos) < 54.0:
 			continue
@@ -223,28 +272,38 @@ func _pick_anchor_for_letter(
 	var has_zone := not zone_rule.is_empty()
 	var zone_center: Vector2 = zone_rule.get("center", Vector2.ZERO)
 	var zone_max_dist: float = float(zone_rule.get("max_dist", INF))
+	var min_wall_dist: float = float(letter.get("min_wall_distance", 0.0))
+	var min_allowed_y: float = NORTH_WALL_Y + min_wall_dist if min_wall_dist > 0.0 else -INF
 
 	for min_dist in [min_letter_spacing, 45.0, 0.0]:
 		for kind in ordered_kinds:
+			if min_wall_dist > 0.0 and kind == "wall":
+				continue
 			var arr: Array = buckets[kind]
 			for idx in range(arr.size()):
 				var spot: Dictionary = arr[idx]
 				var pos: Vector2 = spot.get("world_pos", Vector2.ZERO)
+				if pos.y < min_allowed_y:
+					continue
 				if has_zone and pos.distance_to(zone_center) > zone_max_dist:
 					continue
 				if _is_spaced_from(pos, used_positions, min_dist):
 					arr.remove_at(idx)
 					return spot
 
-	# Defensive fallback if a custom scene lacks anchors within zone_max_dist: pick closest spot to center
+	# Defensive fallback if a custom scene lacks anchors within zone_max_dist: pick closest valid spot
 	if has_zone:
 		var best_kind := ""
 		var best_idx := -1
 		var best_dist := INF
 		for kind in ordered_kinds:
+			if min_wall_dist > 0.0 and kind == "wall":
+				continue
 			var arr: Array = buckets[kind]
 			for idx in range(arr.size()):
 				var pos: Vector2 = (arr[idx] as Dictionary).get("world_pos", Vector2.ZERO)
+				if pos.y < min_allowed_y:
+					continue
 				var d := pos.distance_to(zone_center)
 				if d < best_dist:
 					best_dist = d

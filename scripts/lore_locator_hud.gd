@@ -38,7 +38,7 @@ func refresh_arrows() -> void:
 	var reader := tree.get_first_node_in_group("lore_reader_modal")
 	var reader_open := reader != null and reader.has_method("is_open") and bool(reader.call("is_open"))
 	var player := tree.get_first_node_in_group("player") as Node2D
-	var player_reading: bool = player != null and player.get("is_reading_sign") == true
+	var player_reading: bool = player != null and (player.get("is_reading_sign") == true or player.get("is_in_cutscene") == true)
 
 	if Inventory.is_inventory_open or tree.paused or player_reading or reader_open or player == null or not is_instance_valid(player):
 		_sync_canvas()
@@ -66,6 +66,8 @@ func refresh_arrows() -> void:
 	for node in candidates:
 		var target := node as Node2D
 		if target.get("has_been_read") == true:
+			continue
+		if target.has_method("should_show_locator_arrow") and not bool(target.call("should_show_locator_arrow")):
 			continue
 		var sign_id := String(target.get("sign_id")) if "sign_id" in target and target.get("sign_id") != null else ""
 		if not sign_id.is_empty() and Inventory.has_important_letter(sign_id):

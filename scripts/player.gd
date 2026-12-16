@@ -52,6 +52,7 @@ const FidgetState := AnimatorComp.FidgetState
 @onready var camera: Camera2D = $Camera2D
 
 var is_reading_sign: bool = false
+var is_in_cutscene: bool = false
 var _is_acting: bool = false
 var _is_crouching: bool = false
 var _is_running: bool = false
@@ -71,6 +72,7 @@ func _ready() -> void:
 	motion_mode = MOTION_MODE_FLOATING
 
 	_stamina_ctrl.setup(max_stamina)
+	hitbox.collision_mask |= 64
 	_tools.setup(self, tool_pivot, tool_sprite, hitbox)
 	_fx.setup({
 		"camera": camera,
@@ -105,7 +107,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Inventory.is_inventory_open or is_reading_sign or get_tree().paused:
+	if Inventory.is_inventory_open or is_reading_sign or is_in_cutscene or get_tree().paused:
 		return
 	if event is InputEventMouseButton and event.pressed and event.ctrl_pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -202,7 +204,7 @@ func _physics_process(delta: float) -> void:
 		if _anim.action_timer <= 0.0:
 			_is_acting = false
 
-	if Inventory.is_inventory_open or is_reading_sign:
+	if Inventory.is_inventory_open or is_reading_sign or is_in_cutscene:
 		collision_mask = _movement.get_collision_mask()
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
 		move_and_slide()
@@ -214,9 +216,10 @@ func _physics_process(delta: float) -> void:
 		_anim.idle_timer = 0.0
 		set_sitting(false)
 		_update_stamina(delta, false, false, false)
-		_fx.set_particles(false, false, false)
+		if not is_in_cutscene:
+			_fx.set_particles(false, false, false)
 		_cancel_fidget()
-		if not _is_acting and not _movement.is_airborne():
+		if not is_in_cutscene and not _is_acting and not _movement.is_airborne():
 			_anim.play_state_anim(anim_sprite, "idle")
 		_update_rest_tool_pose(delta, false)
 		_update_floating_widgets()
@@ -556,6 +559,10 @@ func _apply_hit_on_impact() -> void:
 		if body is Harvestable:
 			body.take_hit(equipped, global_position)
 			hit_any = true
+	if equipped != null and equipped.is_tool and equipped.tool_kind == "sword":
+		for area in hitbox.get_overlapping_areas():
+			if area is GrassTuft and area.cut_with_sword(global_position):
+				hit_any = true
 	if hit_any:
 		_consume_stamina(hit_stamina_cost)
 

@@ -149,6 +149,17 @@ func _break_resource() -> void:
 		pickup.setup(drop_item_id, 1, Vector2.from_angle(angle))
 		container.call_deferred("add_child", pickup)
 
+	if resource_kind == "tree" and container:
+		var extra_drops: Array[String] = ["sap", "stick"]
+		if randf() < 0.55:
+			extra_drops.append("stick")
+		for j in range(extra_drops.size()):
+			var extra_pickup := PICKUP_SCENE.instantiate()
+			extra_pickup.global_position = global_position + Vector2(randf_range(-5.0, 5.0), randf_range(-3.0, 3.0))
+			var extra_angle := (TAU / float(extra_drops.size())) * float(j) + randf_range(-0.45, 0.45)
+			extra_pickup.setup(extra_drops[j], 1, Vector2.from_angle(extra_angle))
+			container.call_deferred("add_child", extra_pickup)
+
 	destroyed.emit(self)
 
 	var pop := create_tween().set_parallel(true)

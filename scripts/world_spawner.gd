@@ -46,8 +46,17 @@ func _try_spawn_grass() -> void:
 		if _is_position_valid(pos, grass_min_spacing, player_safe_radius * 0.6, false):
 			var tuft := GRASS_TUFT_SCENE.instantiate()
 			tuft.position = pos
+			if tuft.has_signal("cut"):
+				tuft.cut.connect(_on_grass_cut)
 			add_child(tuft)
 			return
+
+
+func _on_grass_cut(_node: Node) -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	var timer := get_tree().create_timer(10.0, false)
+	timer.timeout.connect(_try_spawn_grass)
 
 
 func _try_spawn(kind: String) -> void:
@@ -97,6 +106,11 @@ func _is_position_valid(candidate: Vector2, spacing: float, player_radius: float
 		for sign_node in tree.get_nodes_in_group("lore_signs"):
 			if sign_node is Node2D and is_instance_valid(sign_node):
 				if (sign_node as Node2D).global_position.distance_to(candidate) < 38.0:
+					return false
+
+		for bp_node in tree.get_nodes_in_group("starter_backpacks"):
+			if bp_node is Node2D and is_instance_valid(bp_node):
+				if (bp_node as Node2D).global_position.distance_to(candidate) < 34.0:
 					return false
 
 	for child in get_children():

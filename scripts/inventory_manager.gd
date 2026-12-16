@@ -5,13 +5,28 @@ signal inventory_changed
 signal selected_slot_changed(slot_index: int)
 signal inventory_toggled(is_open: bool)
 signal important_items_changed
+signal equipment_changed
 
 const HOTBAR_SIZE := 6
 const TOTAL_SLOTS := 18
+const STARTER_TOOLS: Array[String] = ["stone_sword", "stone_pickaxe", "stone_axe"]
+const EQUIPMENT_SLOTS: Array[String] = [
+	"off_hand",
+	"head",
+	"chest",
+	"legs",
+	"feet",
+	"face",
+	"neck",
+	"ring_1",
+	"ring_2",
+	"backpack",
+]
 
 var _registry: Dictionary = {}
 var slots: Array[Dictionary] = []
 var important_items: Array[Dictionary] = []
+var equipment: Dictionary = {}
 var selected_hotbar_index: int = 0
 var is_inventory_open: bool = false
 
@@ -28,21 +43,140 @@ func reset_to_default() -> void:
 	for i in range(TOTAL_SLOTS):
 		slots[i] = {}
 	important_items.clear()
+	equipment.clear()
+	for eq_slot in EQUIPMENT_SLOTS:
+		equipment[eq_slot] = ""
 
-	add_item("stone_sword", 1)
-	add_item("stone_pickaxe", 1)
-	add_item("stone_axe", 1)
+	inventory_changed.emit()
 	selected_slot_changed.emit(selected_hotbar_index)
 	inventory_toggled.emit(false)
 	important_items_changed.emit()
+	equipment_changed.emit()
+
+
+func has_backpack_equipped() -> bool:
+	return not String(equipment.get("backpack", "")).is_empty()
+
+
+func get_active_slot_count() -> int:
+	return TOTAL_SLOTS if has_backpack_equipped() else HOTBAR_SIZE
+
+
+func get_equipment_item_id(slot_key: String) -> String:
+	return String(equipment.get(slot_key, ""))
+
+
+func get_equipment_item_data(slot_key: String) -> ItemData:
+	var item_id := get_equipment_item_id(slot_key)
+	if item_id.is_empty():
+		return null
+	return get_item_data(item_id)
+
+
+func has_items_in_extra_backpack_slots() -> bool:
+	for i in range(HOTBAR_SIZE, TOTAL_SLOTS):
+		if i < slots.size() and not slots[i].is_empty():
+			return true
+	return false
+
+
+func can_unequip_backpack() -> Dictionary:
+	if not has_backpack_equipped():
+		return {"ok": false, "reason": "Nenhuma mochila equipada."}
+	if has_items_in_extra_backpack_slots():
+		return {"ok": false, "reason": "Remova os itens das fileiras extras antes de tirar a mochila!"}
+	var has_hotbar_space := false
+	for i in range(HOTBAR_SIZE):
+		if slots[i].is_empty():
+			has_hotbar_space = true
+			break
+	if not has_hotbar_space:
+		return {"ok": false, "reason": "Libere um espaço na 1ª fileira para guardar a mochila!"}
+	return {"ok": true, "reason": ""}
+
+
+func unequip_backpack() -> Dictionary:
+	var check := can_unequip_backpack()
+	if not bool(check.get("ok", false)):
+		return check
+	var bp_id := String(equipment.get("backpack", ""))
+	equipment["backpack"] = ""
+	for i in range(HOTBAR_SIZE):
+		if slots[i].is_empty():
+			slots[i] = {"item_id": bp_id, "count": 1}
+			break
+	equipment_changed.emit()
+	inventory_changed.emit()
+	selected_slot_changed.emit(selected_hotbar_index)
+	return {"ok": true, "reason": "Mochila removida. Inventário reduzido para 1 fileira."}
+
+
+func equip_backpack(item_id: String = "watcher_backpack", from_slot_index: int = -1) -> bool:
+	if has_backpack_equipped():
+		return false
+	if get_item_data(item_id) == null:
+		return false
+	if from_slot_index >= 0:
+		if from_slot_index >= get_active_slot_count():
+			return false
+		if String(slots[from_slot_index].get("item_id", "")) != item_id:
+			return false
+		var cnt := int(slots[from_slot_index].get("count", 1))
+		if cnt <= 1:
+			slots[from_slot_index] = {}
+		else:
+			slots[from_slot_index]["count"] = cnt - 1
+	equipment["backpack"] = item_id
+	equipment_changed.emit()
+	inventory_changed.emit()
+	selected_slot_changed.emit(selected_hotbar_index)
+	return true
+
+
+func equip_backpack_from_inventory() -> Dictionary:
+	if has_backpack_equipped():
+		return {"ok": false, "reason": "Você já está usando uma mochila."}
+	var active_limit := get_active_slot_count()
+	for i in range(active_limit):
+		if String(slots[i].get("item_id", "")) == "watcher_backpack":
+			if equip_backpack("watcher_backpack", i):
+				return {"ok": true, "reason": "Mochila equipada! Inventário expandido para 3 fileiras."}
+	return {"ok": false, "reason": "Nenhuma mochila encontrada no inventário."}
+
+
+func has_starter_tools() -> bool:
+	for tool_id in STARTER_TOOLS:
+		if get_item_count(tool_id) <= 0:
+			return false
+	return true
+
+
+func give_starter_tools() -> Array[String]:
+	if not has_backpack_equipped():
+		equip_backpack("watcher_backpack")
+	var granted: Array[String] = []
+	for tool_id in STARTER_TOOLS:
+		if get_item_count(tool_id) > 0:
+			continue
+		if add_item(tool_id, 1) == 0:
+			granted.append(tool_id)
+	if not granted.is_empty():
+		selected_slot_changed.emit(selected_hotbar_index)
+	return granted
 
 
 func _register_default_items() -> void:
-	_register("stone_sword", "Espada de Pedra", "Causa dano apenas em criaturas e inimigos.", "res://assets/sprites/items/stone_sword.png", true, "sword", 1, "enemy", 2, 1)
+	_register("stone_sword", "Espada de Pedra", "Corta grama do chão e causa dano em criaturas.", "res://assets/sprites/items/stone_sword.png", true, "sword", 1, "enemy", 2, 1)
 	_register("stone_pickaxe", "Picareta de Pedra", "Quebra apenas pedras e minérios.", "res://assets/sprites/items/stone_pickaxe.png", true, "pickaxe", 0, "rock", 2, 1)
 	_register("stone_axe", "Machado de Pedra", "Corta apenas árvores.", "res://assets/sprites/items/stone_axe.png", true, "axe", 0, "tree", 2, 1)
 	_register("wood", "Madeira", "Recurso obtido ao cortar árvores.", "res://assets/sprites/items/wood.png", false, "", 0, "", 0, 99)
 	_register("stone", "Pedra", "Recurso obtido ao quebrar rochas.", "res://assets/sprites/items/stone.png", false, "", 0, "", 0, 99)
+	_register("grass", "Grama", "Fibras de grama colhidas no chão com a espada.", "res://assets/sprites/items/grass.png", false, "", 0, "", 0, 99)
+	_register("sap", "Seiva", "Seiva dourada colhida de árvores da clareira.", "res://assets/sprites/items/sap.png", false, "", 0, "", 0, 99)
+	_register("stick", "Graveto", "Obtido de árvores ou refinado a partir de madeira.", "res://assets/sprites/items/stick.png", false, "", 0, "", 0, 99)
+	_register("chest", "Baú", "Baú de madeira construído com 8 madeiras.", "res://assets/sprites/items/chest.png", false, "", 0, "", 0, 16)
+	_register("simple_torch", "Tocha Simples", "Fonte de luz feita com grama, seiva e gravetos (WIP).", "res://assets/sprites/items/simple_torch.png", false, "", 0, "", 0, 1)
+	_register("watcher_backpack", "Mochila do Vigia", "Expande o inventário de 1 para 3 fileiras (18 slots).", "res://assets/sprites/starter_backpack.png", false, "", 0, "", 0, 1)
 	_register("lore_letter", "Carta Deixada", "Registro poético deixado pelos vigias da clareira.", "res://assets/sprites/lore_letter.png", false, "", 0, "", 0, 1)
 
 
@@ -81,7 +215,9 @@ func get_available_space_for(item_id: String) -> int:
 	if data == null:
 		return 0
 	var space := 0
-	for slot in slots:
+	var active_limit := get_active_slot_count()
+	for i in range(active_limit):
+		var slot := slots[i]
 		if slot.is_empty():
 			space += data.max_stack
 		elif slot.get("item_id", "") == item_id:
@@ -95,14 +231,16 @@ func has_space_for(item_id: String, min_amount: int = 1) -> bool:
 
 func get_item_count(item_id: String) -> int:
 	var total := 0
-	for slot in slots:
+	var active_limit := get_active_slot_count()
+	for i in range(active_limit):
+		var slot := slots[i]
 		if slot.get("item_id", "") == item_id:
 			total += int(slot.get("count", 0))
 	return total
 
 
 func get_slot(index: int) -> Dictionary:
-	if index < 0 or index >= TOTAL_SLOTS:
+	if index < 0 or index >= get_active_slot_count():
 		return {}
 	return slots[index]
 
@@ -140,9 +278,10 @@ func add_item(item_id: String, amount: int = 1) -> int:
 		return amount
 
 	var remaining := amount
+	var active_limit := get_active_slot_count()
 	# Stack onto existing slots first
 	if data.max_stack > 1:
-		for i in range(TOTAL_SLOTS):
+		for i in range(active_limit):
 			if slots[i].get("item_id", "") == item_id:
 				var current: int = slots[i]["count"]
 				var space := data.max_stack - current
@@ -155,7 +294,7 @@ func add_item(item_id: String, amount: int = 1) -> int:
 
 	# Fill empty slots
 	if remaining > 0:
-		for i in range(TOTAL_SLOTS):
+		for i in range(active_limit):
 			if slots[i].is_empty():
 				var to_add := mini(remaining, data.max_stack)
 				slots[i] = {"item_id": item_id, "count": to_add}
@@ -168,10 +307,36 @@ func add_item(item_id: String, amount: int = 1) -> int:
 	return remaining
 
 
+func remove_item(item_id: String, amount: int) -> bool:
+	if amount <= 0 or get_item_count(item_id) < amount:
+		return false
+	var remaining := amount
+	var active_limit := get_active_slot_count()
+	var touched_selected := false
+	for i in range(active_limit - 1, -1, -1):
+		if slots[i].get("item_id", "") == item_id:
+			var cur := int(slots[i].get("count", 0))
+			var take := mini(cur, remaining)
+			if cur - take <= 0:
+				slots[i] = {}
+			else:
+				slots[i]["count"] = cur - take
+			if i == selected_hotbar_index:
+				touched_selected = true
+			remaining -= take
+			if remaining <= 0:
+				break
+	inventory_changed.emit()
+	if touched_selected:
+		selected_slot_changed.emit(selected_hotbar_index)
+	return true
+
+
 func move_or_swap_slot(from_index: int, to_index: int) -> void:
 	if from_index == to_index:
 		return
-	if from_index < 0 or from_index >= TOTAL_SLOTS or to_index < 0 or to_index >= TOTAL_SLOTS:
+	var active_limit := get_active_slot_count()
+	if from_index < 0 or from_index >= active_limit or to_index < 0 or to_index >= active_limit:
 		return
 	if slots[from_index].is_empty():
 		return

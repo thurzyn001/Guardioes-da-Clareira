@@ -780,10 +780,40 @@ func _test_full_e2e_gameplay_flow() -> void:
 	_inv.select_hotbar_slot(chest_slot_idx)
 	_assert_true(player._tools.is_tool_visible() and player._tools.current_tool_id == "chest", "Non-tool item 'chest' renders sprite in player's hand")
 
-	# Place WorldChest, open ChestModal, store items, and break with axe -> drops chest + stored items!
-	var placed_chest: Node2D = player.try_place_equipped_chest(player.global_position + Vector2(26.0, 0.0))
-	_assert_true(placed_chest != null, "Player places WorldChest into world from hotbar")
+	# Verify PlacementGrid activates ONLY for placeable items and rejects walls, gate, resources, and player body
+	player._placement_grid.refresh_now()
+	_assert_true(player._placement_grid.is_grid_active() and player._placement_grid.get_valid_cell_count() > 0, "PlacementGrid displays green valid cells when holding placeable chest")
+	var saved_p_pos: Vector2 = player.global_position
+	var world_objs_node := world.get_node("WorldObjects") as Node2D
+	_assert_true(not player._placement_grid.can_place_at(world_objs_node, player, saved_p_pos, "chest"), "PlacementGrid rejects placing directly on top of player")
+	player.global_position = Vector2(0.0, -395.0)
+	_assert_true(not player._placement_grid.can_place_at(world_objs_node, player, Vector2(0.0, -370.0), "chest"), "PlacementGrid rejects placing in the northern gate entrance corridor")
+	player.global_position = Vector2(140.0, -400.0)
+	_assert_true(not player._placement_grid.can_place_at(world_objs_node, player, Vector2(140.0, -430.0), "chest"), "PlacementGrid rejects placing near/on the northern mossy wall")
+	player.global_position = Vector2(-425.0, 0.0)
+	_assert_true(not player._placement_grid.can_place_at(world_objs_node, player, Vector2(-456.0, 0.0), "chest"), "PlacementGrid rejects placing near the left map boundary wall")
+	player.global_position = Vector2(0.0, 425.0)
+	_assert_true(not player._placement_grid.can_place_at(world_objs_node, player, Vector2(0.0, 456.0), "chest"), "PlacementGrid rejects placing near the bottom map boundary wall")
+	var remaining_trees := get_nodes_in_group("trees")
+	if not remaining_trees.is_empty():
+		var t_pos: Vector2 = (remaining_trees[0] as Node2D).global_position
+		player.global_position = t_pos + Vector2(36.0, 0.0)
+		_assert_true(not player._placement_grid.can_place_at(world_objs_node, player, t_pos, "chest"), "PlacementGrid rejects placing on/near a tree resource")
+	player.global_position = saved_p_pos
+	player._placement_grid.refresh_now()
+
+	# Place WorldChest on a valid snapped green cell, verify rejecting invalid spots without consuming chest
+	var bad_place: Node2D = player.try_place_equipped_chest(player.global_position)
+	_assert_true(bad_place == null and _inv.get_item_count("chest") == 1, "Placing chest on invalid tile fails without consuming item")
+	var valid_cells: Array[Vector2i] = player._placement_grid.get_valid_cells()
+	_assert_true(not valid_cells.is_empty(), "Player has at least one valid PlacementGrid cell around spawn")
+	var target_cell_center: Vector2 = player._placement_grid.cell_to_world_center(valid_cells[0])
+	var placed_chest: Node2D = player.try_place_equipped_chest(target_cell_center)
+	_assert_true(placed_chest != null, "Player places WorldChest into world from hotbar on valid green grid cell")
+	_assert_eq(placed_chest.global_position, target_cell_center, "WorldChest snaps cleanly to 16x16 grid cell center")
 	_assert_eq(_inv.get_item_count("chest"), 0, "Placing chest consumes 1 chest from inventory")
+	player._placement_grid.refresh_now()
+	_assert_true(not player._placement_grid.is_grid_active(), "PlacementGrid hides once placeable item is consumed")
 	placed_chest.call("open_chest")
 	_assert_true(inv_ui._chest_modal.is_open() and bool(player.is_using_chest), "Opening WorldChest shows ChestModal and pauses player")
 	placed_chest.call("add_item", "wood", 4)
@@ -791,6 +821,72 @@ func _test_full_e2e_gameplay_flow() -> void:
 	_assert_eq(placed_chest.call("get_slot", 0).get("count", 0), 4, "WorldChest stores 4 wood in slot 0")
 	inv_ui._chest_modal.close()
 	_assert_true(not inv_ui._chest_modal.is_open() and not bool(player.is_using_chest), "Closing ChestModal restores player control")
+
+	# Verify F (swap_offhand) swaps full hotbar stack to left hand and renders item on player's left hand
+	var wood_hot_idx := -1
+	for s_idx in range(_inv.get_active_slot_count()):
+		if _inv.get_slot(s_idx).get("item_id", "") == "wood":
+			if s_idx >= _inv.HOTBAR_SIZE:
+				_inv.move_or_swap_slot(s_idx, 5)
+				wood_hot_idx = 5
+			else:
+				wood_hot_idx = s_idx
+			break
+	if wood_hot_idx >= 0:
+		var wood_stack_before: int = int(_inv.get_slot(wood_hot_idx).get("count", 0))
+		_inv.select_hotbar_slot(wood_hot_idx)
+		var f_ev := InputEventAction.new()
+		f_ev.action = &"swap_offhand"
+		f_ev.pressed = true
+		inv_ui._unhandled_input(f_ev)
+		_assert_eq(_inv.get_equipment_item_id("off_hand"), "wood", "Pressing F moves selected hotbar item to off_hand")
+		_assert_eq(_inv.get_equipment_item_count("off_hand"), wood_stack_before, "Pressing F preserves full stack count in off_hand")
+		_assert_true(player._tools.is_offhand_visible() and player._tools.current_offhand_id == "wood", "Equipped off_hand item renders visually in player's left hand")
+		_assert_eq(_inv.get_item_count("wood"), wood_stack_before, "Inventory.get_item_count still counts items held in off_hand")
+		inv_ui._unhandled_input(f_ev)
+		_assert_eq(_inv.get_equipment_item_id("off_hand"), "", "Pressing F again returns off_hand item back to selected hotbar slot")
+		_assert_eq(int(_inv.get_slot(wood_hot_idx).get("count", 0)), wood_stack_before, "Full stack count returned intact to hotbar slot")
+
+	# Verify PlayerBackVisuals: back backpack + subtle +1..2px animated scarf/capelet (walk/run, with/without backpack)
+	player._anim.body_sector = 6 # facing up (back view)
+	player._apply_body_orientation()
+	player._update_back_visuals(0.15, true)
+	_assert_true(player._back_visuals.is_cape_visible() and player._back_visuals.is_backpack_visible(), "Hero displays both subtle scarf-capelet and equipped backpack on back")
+	_assert_true(player._back_visuals._cape_sprite.z_index > player._back_visuals._backpack_sprite.z_index, "Subtle scarf-capelet drapes above top edge of backpack when facing away")
+	var bp_img: Image = (player._back_visuals._backpack_sprite.texture as Texture2D).get_image()
+	var cape_img: Image = (player._back_visuals._cape_sprite.texture as Texture2D).get_image()
+	var bp_px := 0
+	var overlap_px := 0
+	for py in range(bp_img.get_height()):
+		for px in range(bp_img.get_width()):
+			var has_bp := bp_img.get_pixel(px, py).a > 0.0
+			if has_bp:
+				bp_px += 1
+				if cape_img.get_pixel(px, py).a > 0.0:
+					overlap_px += 1
+	_assert_true(overlap_px > 0 and overlap_px < bp_px / 2 and bp_px >= 36, "Subtle scarf-capelet covers only top pixels of backpack without hiding it (overlap=%dpx of %dpx)" % [overlap_px, bp_px])
+	player._is_running = true
+	player._update_back_visuals(0.10, true)
+	_assert_eq(player._back_visuals.get_cape_anim_state(), "run", "Hero cape enters run animation while sprinting with backpack")
+	player._is_running = false
+	var saved_bp_id: String = _inv.get_equipment_item_id("backpack")
+	_inv._set_equipment_entry("backpack", "", 0)
+	player._update_back_visuals(0.15, true)
+	_assert_true(player._back_visuals.is_cape_visible() and not player._back_visuals.is_backpack_visible(), "Hero cape continues animating normally without backpack equipped")
+	_assert_eq(player._back_visuals.get_cape_anim_state(), "walk", "Hero cape plays walk animation without backpack")
+	_inv._set_equipment_entry("backpack", saved_bp_id, 1)
+	player._update_back_visuals(0.05, false)
+
+	# Verify torch quest stays completed even if materials move to off_hand or WorldChest
+	var grass_slot_for_off := -1
+	for s_idx in range(_inv.get_active_slot_count()):
+		if _inv.get_slot(s_idx).get("item_id", "") == "grass":
+			grass_slot_for_off = s_idx
+			break
+	if grass_slot_for_off >= 0:
+		_inv.swap_hotbar_slot_with_offhand(grass_slot_for_off)
+		_assert_true(inv_ui._objective_hud.is_objective_done("gather_torch_materials"), "Torch materials quest remains complete when grass is moved to off_hand")
+		_inv.swap_hotbar_slot_with_offhand(grass_slot_for_off)
 
 	_inv.select_hotbar_slot(2) # stone_axe
 	var axe_data: Resource = _inv.get_equipped_item()
@@ -812,6 +908,7 @@ func _test_full_e2e_gameplay_flow() -> void:
 	await physics_frame
 	await physics_frame
 	_assert_true(player._rummage.is_rummaging, "Opening inventory with backpack equipped plays crouch-and-rummage animation")
+	_assert_true(not player._back_visuals.is_backpack_visible(), "Back backpack hides while rummaging it on the ground in front of player")
 	_assert_true(String(player.anim_sprite.animation).begins_with("crouch_idle_"), "Player crouches while rummaging backpack")
 
 	var inv_min_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
@@ -819,12 +916,13 @@ func _test_full_e2e_gameplay_flow() -> void:
 	var panel_sb := inv_ui._inventory_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	_assert_true(panel_sb != null and panel_sb.bg_color.a < 0.90, "Inventory panel background is semi-transparent")
 
-	# Ensure Você is visible side-by-side inside Mochila and removed filler texts are absent
+	# Ensure Você is visible side-by-side inside Mochila, shows only left-hand slot (no Dir.), and removed filler texts are absent
 	_assert_true(inv_ui._character_section.visible, "Você panel is visible side-by-side next to inventory slots")
+	_assert_true(inv_ui._character_section._slot_buttons.has("off_hand") and not inv_ui._character_section._slot_buttons.has("main_hand"), "Você equipment panel shows off_hand slot only (no main hand slot)")
 	for tab_btn in [inv_ui._tab_backpack_btn, inv_ui._tab_crafting_btn, inv_ui._tab_important_btn, inv_ui._tab_objectives_btn]:
 		_assert_true(not (tab_btn as Button).text.contains("("), "Tab button '%s' has no parentheses counter" % (tab_btn as Button).text)
 
-	var forbidden_texts := ["Sem mochila", "Receitas disponíveis", "Selecione um item", "6 slots", "1 fileira"]
+	var forbidden_texts := ["Sem mochila", "Receitas disponíveis", "Selecione um item", "6 slots", "1 fileira", "Dir."]
 	var ui_stack: Array[Node] = [inv_ui._inventory_panel]
 	while not ui_stack.is_empty():
 		var un: Node = ui_stack.pop_back()

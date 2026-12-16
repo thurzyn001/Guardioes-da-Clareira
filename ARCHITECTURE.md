@@ -59,7 +59,9 @@ Arquivo principal: `scripts/player.gd`, com a cena `scenes/player.tscn`, organiz
 
 - `scripts/player_stamina.gd` (`PlayerStamina`): consumo, atraso de regeneração, exaustão e recuperação
 - `scripts/player_movement.gd` (`PlayerMovement`): física vertical de pulo, subida/equilíbrio em pedras, proteção contra sobreposição e detecção de *bonk* no sprint
-- `scripts/player_tool_controller.gd` (`PlayerToolController`): troca suave de mão, postura nas costas, balanço sincronizado no ar e arremesso de fidget
+- `scripts/player_tool_controller.gd` (`PlayerToolController`): troca suave de mão, renderização da mão principal e da mão esquerda (`OffHandPivot`), postura nas costas, balanço sincronizado no ar e arremesso de fidget
+- `scripts/player_back_visuals.gd` (`PlayerBackVisuals`): extensão sutil (+1–2 px) animada do cachecol/capinha ao andar/correr (com e sem mochila) e mochilinha equipada nas costas sem que a capinha tampe a mochila
+- `scripts/placement_grid.gd` (`PlacementGrid`): grade verde com bordas e validação unificada de posicionamento (distância do muro, portão norte, bordas do mapa, recursos, baús e jogador)
 - `scripts/player_animator.gd` (`PlayerAnimator`): direção em 8 setores, fila de estados especiais (`BONK_FALL`, `SLEEP_FALL`, `DUST_OFF`), fidgets e ciclo idle→sentar→dormir
 - `scripts/player_camera_fx.gd` (`PlayerCameraFX`): zoom, tremor de câmera, sombra dinâmica, partículas, passos e ajuste de `z_index` ao olhar para o norte
 
@@ -150,8 +152,8 @@ Cada critter cuida do próprio movimento e comportamento. `nature_ambience.gd` �
 Grande parte da UI é construída por código, não montada visualmente nas cenas:
 
 - `scripts/main_menu.gd`: menu principal (com subpainéis de música/sons, vídeo/tela, controles e créditos)
-- `scripts/inventory_ui.gd`: HUD, hotbar, inventário ampliado/semitransparente com **Você** lado a lado com os slots da **Mochila**, controle de drop com slider de quantidade e abas **Crafting**, **Importantes** e **Objetivos**
-- `scripts/inventory_character_tab.gd`: painel **Você** (`InventoryCharacterTab`) ao lado da grade do inventário, com slots arrastáveis de mãos, armaduras, face/acessórios e mochila removível
+- `scripts/inventory_ui.gd`: HUD, hotbar, inventário semitransparente com dimensionamento adaptativo por aba, **Você** lado a lado com os slots da **Mochila**, troca rápida com a mão esquerda (`F`), controle de drop com slider de quantidade e abas **Crafting**, **Importantes** e **Objetivos**
+- `scripts/inventory_character_tab.gd`: painel **Você** (`InventoryCharacterTab`) ao lado da grade do inventário, com slots arrastáveis de **Mão Esq.**, armaduras, face/acessórios e mochila removível
 - `scripts/crafting_catalog.gd` e `scripts/inventory_crafting_tab.gd`: receitas e aba **Crafting** (`Baú`, refinamento de `Gravetos` e `Tocha Simples` bloqueada como `WIP`)
 - `scripts/inventory_objectives_tab.gd`: aba **Objetivos** do inventário (`InventoryObjectivesTab`) com filtros **Ativos**, **Concluídos** e **Todos** sincronizada via sinal `objectives_changed`
 - `scripts/lore_reader_modal.gd`: modal compartilhado de leitura/releitura em pergaminho (`LoreReaderModal`)

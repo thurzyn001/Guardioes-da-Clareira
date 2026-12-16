@@ -11,6 +11,8 @@ const ToolCtrlComp := preload("res://scripts/player_tool_controller.gd")
 const AnimatorComp := preload("res://scripts/player_animator.gd")
 const CameraFXComp := preload("res://scripts/player_camera_fx.gd")
 const BackpackRummageComp := preload("res://scripts/player_backpack_rummage.gd")
+const BackVisualsComp := preload("res://scripts/player_back_visuals.gd")
+const PlacementGridScript := preload("res://scripts/placement_grid.gd")
 const WorldChestScript := preload("res://scripts/world_chest.gd")
 
 const SpecialState := AnimatorComp.SpecialState
@@ -69,6 +71,8 @@ var _tools := ToolCtrlComp.new()
 var _anim := AnimatorComp.new()
 var _fx := CameraFXComp.new()
 var _rummage := BackpackRummageComp.new()
+var _back_visuals := BackVisualsComp.new()
+var _placement_grid: PlacementGrid
 
 
 func _ready() -> void:
@@ -77,8 +81,14 @@ func _ready() -> void:
 
 	_stamina_ctrl.setup(max_stamina)
 	hitbox.collision_mask |= 16 | 64
-	_tools.setup(self, tool_pivot, tool_sprite, hitbox)
-	_rummage.setup(self, anim_sprite, tool_pivot)
+	var offhand_pivot := get_node_or_null("OffHandPivot") as Node2D
+	var offhand_sprite := get_node_or_null("OffHandPivot/OffHandSprite") as Sprite2D
+	_tools.setup(self, tool_pivot, tool_sprite, hitbox, offhand_pivot, offhand_sprite)
+	_rummage.setup(self, anim_sprite, tool_pivot, _tools.get_offhand_pivot())
+	_back_visuals.setup(self, anim_sprite)
+	_placement_grid = PlacementGridScript.new()
+	_placement_grid.setup(self)
+	add_child(_placement_grid)
 	_fx.setup({
 		"camera": camera,
 		"shadow_sprite": shadow_sprite,
@@ -94,9 +104,21 @@ func _ready() -> void:
 	anim_sprite.play("idle_down")
 	Inventory.selected_slot_changed.connect(_on_inventory_updated)
 	Inventory.inventory_changed.connect(_on_inventory_updated)
+	Inventory.equipment_changed.connect(_on_equipment_updated)
 	_tools.refresh_equipped_tool(Inventory.get_equipped_item(), true)
+	_tools.refresh_offhand_item(Inventory.get_equipment_item_data("off_hand"), true)
+	_update_back_visuals(0.0, false)
 	_sync_stamina_ui()
 	sit_state_changed.emit(_is_sitting)
+
+
+func _exit_tree() -> void:
+	if Inventory.selected_slot_changed.is_connected(_on_inventory_updated):
+		Inventory.selected_slot_changed.disconnect(_on_inventory_updated)
+	if Inventory.inventory_changed.is_connected(_on_inventory_updated):
+		Inventory.inventory_changed.disconnect(_on_inventory_updated)
+	if Inventory.equipment_changed.is_connected(_on_equipment_updated):
+		Inventory.equipment_changed.disconnect(_on_equipment_updated)
 
 
 func _input(event: InputEvent) -> void:
@@ -150,11 +172,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		set_sitting(false)
 		var equipped := Inventory.get_equipped_item()
-		if equipped != null and equipped.placeable_kind == "chest":
+		if equipped != null and not equipped.placeable_kind.is_empty():
 			var target_pos := get_global_mouse_position() if event is InputEventMouseButton else (global_position + Vector2(0.0, 22.0))
-			if try_place_equipped_chest(target_pos) != null:
-				get_viewport().set_input_as_handled()
-				return
+			if equipped.placeable_kind == "chest" and try_place_equipped_chest(target_pos) == null:
+				AudioManager.play_sfx("clink_immune", 0.08, -8.0)
+			get_viewport().set_input_as_handled()
+			return
 		_start_action()
 
 
@@ -255,6 +278,7 @@ func _physics_process(delta: float) -> void:
 		if not rummaging and not is_in_cutscene and not _is_acting and not _movement.is_airborne():
 			_anim.play_state_anim(anim_sprite, "idle")
 		_update_rest_tool_pose(delta, false)
+		_update_back_visuals(delta, false, rummaging, is_in_cutscene and String(anim_sprite.animation).begins_with("sleep_"))
 		_update_floating_widgets()
 		return
 
@@ -374,6 +398,7 @@ func _physics_process(delta: float) -> void:
 		})
 		_anim.play_state_anim(anim_sprite, state)
 
+	_update_back_visuals(delta, is_moving)
 	_update_floating_widgets()
 
 
@@ -485,6 +510,7 @@ func _process_special_state(delta: float) -> void:
 		emit_dirt = _anim.special_timer < 0.55
 
 	_fx.set_particles(_movement.land_dust_timer > 0.0, false, emit_dirt)
+	_update_back_visuals(delta, false, false, true)
 	_update_floating_widgets()
 
 	_anim.special_timer -= delta
@@ -521,6 +547,22 @@ func _update_rest_tool_pose(delta: float, is_moving: bool) -> void:
 		"is_moving": is_moving,
 		"is_running": _is_running,
 		"is_playing_tool": _anim.fidget_state == FidgetState.PLAY_TOOL,
+	})
+
+
+func _update_back_visuals(delta: float, is_moving: bool, is_rummaging: bool = false, hide_all: bool = false) -> void:
+	_back_visuals.update(delta, {
+		"dir_name": _anim.get_dir_name(),
+		"flip_h": anim_sprite.flip_h,
+		"z_height": _movement.z_height,
+		"is_moving": is_moving,
+		"is_running": _is_running,
+		"is_crouching": _is_crouching,
+		"is_sitting": _is_sitting,
+		"is_sleeping": _is_sleeping,
+		"is_rummaging": is_rummaging,
+		"hide_all": hide_all,
+		"has_backpack": Inventory.has_backpack_equipped(),
 	})
 
 
@@ -610,3 +652,11 @@ func _on_animation_finished() -> void:
 
 func _on_inventory_updated(_arg: Variant = null) -> void:
 	_tools.refresh_equipped_tool(Inventory.get_equipped_item(), false)
+	_tools.refresh_offhand_item(Inventory.get_equipment_item_data("off_hand"), false)
+	if _placement_grid:
+		_placement_grid.refresh_now()
+
+
+func _on_equipment_updated() -> void:
+	_tools.refresh_offhand_item(Inventory.get_equipment_item_data("off_hand"), false)
+	_update_back_visuals(0.0, false)

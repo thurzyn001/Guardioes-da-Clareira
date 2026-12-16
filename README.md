@@ -14,9 +14,9 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 - Stamina consumida por ações e corrida
 - Ferramentas iniciais (espada, picareta e machado de pedra) guardadas em uma mochila deixada junto à *Carta do Último Vigia* na clareira (o jogador começa de mãos vazias)
 - Árvores (madeira, seiva e gravetos), pedras e tufos de grama (cortáveis com a espada) coletáveis, com respawn automático
-- Inventário ampliado e semitransparente com hotbar de 6 slots, painel **Você** lado a lado com os slots da **Mochila** (arrastar e soltar entre equipamentos e inventário, slot de mochila removível reduzindo para 1 fileira, dropar itens com slider de quantidade e animação do personagem agachando e mexendo na mochila), além das abas **Crafting** (Baú, refinamento de Gravetos e Tocha Simples marcada como WIP), **Importantes** e **Objetivos**
-- Baús colocáveis no mundo (`WorldChest`) com interface própria de armazenamento (`ChestModal`) que derrubam o baú e todos os itens guardados ao serem quebrados com o machado
-- Todos os itens exibem sprite na mão do personagem, no chão e em baús/inventário
+- Inventário adaptativo e semitransparente com hotbar de 6 slots, painel **Você** lado a lado com os slots da **Mochila** (slot de **Mão Esquerda** com suporte a pilhas e troca rápida com `F`, arrastar e soltar entre equipamentos e inventário, mochila removível reduzindo para 1 fileira, dropar itens com slider de quantidade e animação do personagem agachando e mexendo na mochila), além das abas **Crafting** (Baú, refinamento de Gravetos e Tocha Simples marcada como WIP), **Importantes** e **Objetivos**
+- Baús colocáveis no mundo (`WorldChest`) com grade verde de posicionamento válido (`PlacementGrid` longe de muros, portão, paredes e recursos), interface própria de armazenamento (`ChestModal`) e drop completo do baú + itens guardados ao quebrar com o machado
+- Todos os itens exibem sprite na mão principal, na mão esquerda (`off_hand`), no chão e em baús/inventário, além da mochilinha equipada nas costas e do cachecol/capinha animado ao andar e correr
 - Itens coletáveis no chão e empilhamento de recursos
 - Mundo povoado por pássaros, esquilos, guaxinins, borboletas, joaninhas e minhocas
 - Sequência inicial ao clicar em **Iniciar**: o personagem acorda na relva, levanta e reflete sobre onde está e o que aconteceu
@@ -37,7 +37,9 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 | Espaço | Pular ou subir em pedras |
 | C ou Shift | Agachar |
 | X | Sentar e recuperar stamina |
-| Clique esquerdo ou F | Usar ferramenta ou interagir |
+| Clique esquerdo | Usar ferramenta ou colocar item na grade verde |
+| R ou clique | Interagir (cartas, baú, mochila) |
+| F | Trocar item da hotbar com a mão esquerda |
 | 1–6 ou scroll | Trocar slot da hotbar |
 | Ctrl + scroll | Zoom da câmera |
 | E ou Tab | Abrir ou fechar o inventário |

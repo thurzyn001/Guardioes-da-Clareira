@@ -9,6 +9,7 @@ const CHEST_SLOTS := 12
 const CLOSED_TEX := preload("res://assets/sprites/items/chest.png")
 const OPEN_TEX := preload("res://assets/sprites/world_chest_open.png")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
+const PlacementGridScript := preload("res://scripts/placement_grid.gd")
 
 var slots: Array[Dictionary] = []
 var max_hp: int = 3
@@ -77,7 +78,7 @@ func _build_visuals() -> void:
 	_hp_bar_bg.add_child(_hp_bar_fill)
 
 	_prompt_label = Label.new()
-	_prompt_label.text = "[F] Abrir"
+	_prompt_label.text = "[R / Clique] Abrir"
 	_prompt_label.position = Vector2(-26.0, -24.0)
 	_prompt_label.custom_minimum_size = Vector2(52.0, 12.0)
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -423,41 +424,9 @@ func _break_chest() -> void:
 static func try_place_at(container: Node2D, player: Node2D, desired_pos: Vector2) -> WorldChest:
 	if container == null or player == null or not is_instance_valid(player):
 		return null
-	var p_pos := player.global_position
-	var delta := desired_pos - p_pos
-	if delta.length() < 18.0:
-		var dir := delta.normalized() if delta.length_squared() > 0.25 else Vector2.DOWN
-		delta = dir * 22.0
-	elif delta.length() > 68.0:
-		delta = delta.normalized() * 68.0
-
-	var cand := Vector2(
-		clampf(p_pos.x + delta.x, -455.0, 455.0),
-		clampf(p_pos.y + delta.y, -435.0, 455.0)
-	)
-	if cand.distance_to(p_pos) < 14.0:
+	var cand: Vector2 = PlacementGridScript.snap_to_cell_center(desired_pos)
+	if not PlacementGridScript.can_place_at(container, player, cand, "chest"):
 		return null
-
-	var tree := container.get_tree()
-	if tree:
-		for group_name in ["trees", "rocks", "world_chests", "lore_signs", "starter_backpacks"]:
-			for node in tree.get_nodes_in_group(group_name):
-				if node is Node2D and is_instance_valid(node):
-					if (node as Node2D).global_position.distance_to(cand) < 16.0:
-						return null
-
-	if container.is_inside_tree() and container.get_world_2d() != null:
-		var space := container.get_world_2d().direct_space_state
-		if space:
-			var query := PhysicsShapeQueryParameters2D.new()
-			var shape := CircleShape2D.new()
-			shape.radius = 7.5
-			query.shape = shape
-			query.transform = Transform2D(0.0, cand)
-			query.collide_with_bodies = true
-			query.collision_mask = 1 | 4 | 16 | 32
-			if not space.intersect_shape(query, 1).is_empty():
-				return null
 
 	var chest_script := load("res://scripts/world_chest.gd")
 	var chest: WorldChest = chest_script.new()

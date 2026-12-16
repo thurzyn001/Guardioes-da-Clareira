@@ -63,7 +63,7 @@ func _try_spawn_grass() -> void:
 	for _attempt in range(25):
 		var pos := Vector2(
 			_rng.randf_range(-spawn_half_extent, spawn_half_extent),
-			_rng.randf_range(-400.0, spawn_half_extent)
+			_rng.randf_range(-400.0, 324.0)
 		)
 		if _is_position_valid(pos, grass_min_spacing, player_safe_radius * 0.6, false):
 			var tuft := GRASS_TUFT_SCENE.instantiate()
@@ -106,7 +106,7 @@ func _find_free_position() -> Vector2:
 	for _attempt in range(30):
 		var candidate := Vector2(
 			_rng.randf_range(-spawn_half_extent, spawn_half_extent),
-			_rng.randf_range(-400.0, spawn_half_extent)
+			_rng.randf_range(-400.0, 324.0)
 		)
 		if _is_position_valid(candidate, min_spacing, player_safe_radius, true):
 			return candidate
@@ -114,8 +114,10 @@ func _find_free_position() -> Vector2:
 
 
 func _is_position_valid(candidate: Vector2, spacing: float, player_radius: float, check_physics: bool) -> bool:
-	# Keep the northern stone gate dirt trail unobstructed
+	# Keep the northern stone gate trail and southern beach/pier completely free of meadow biome props
 	if absf(candidate.x) < 42.0 and candidate.y < -310.0:
+		return false
+	if candidate.y > 328.0 or (absf(candidate.x) < 42.0 and candidate.y > 295.0):
 		return false
 
 	var tree := get_tree()
@@ -133,6 +135,16 @@ func _is_position_valid(candidate: Vector2, spacing: float, player_radius: float
 		for bp_node in tree.get_nodes_in_group("starter_backpacks"):
 			if bp_node is Node2D and is_instance_valid(bp_node):
 				if (bp_node as Node2D).global_position.distance_to(candidate) < 34.0:
+					return false
+
+		for chest_node in tree.get_nodes_in_group("world_chests"):
+			if chest_node is Node2D and is_instance_valid(chest_node):
+				if (chest_node as Node2D).global_position.distance_to(candidate) < 26.0:
+					return false
+
+		for palm_node in tree.get_nodes_in_group("beach_palms"):
+			if palm_node is Node2D and is_instance_valid(palm_node):
+				if (palm_node as Node2D).global_position.distance_to(candidate) < 32.0:
 					return false
 
 	for child in get_children():

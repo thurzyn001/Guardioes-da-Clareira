@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/cursor_dot.tscn" id="5_cursor"]
 [ext_resource type="Script" path="res://scripts/nature_ambience.gd" id="6_nature"]
 [ext_resource type="Script" path="res://scripts/deep_forest_border.gd" id="7_forest"]
+[ext_resource type="Script" path="res://scripts/south_beach_border.gd" id="8_beach"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_tipki"]
 size = Vector2(1600, 32)
@@ -15,10 +16,10 @@ size = Vector2(1600, 32)
 size = Vector2(1024, 32)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_choun"]
-size = Vector2(32, 1064)
+size = Vector2(32, 1180)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ya4ey"]
-size = Vector2(32, 1064)
+size = Vector2(32, 1180)
 
 [node name="Main" type="Node2D" unique_id=1685116492]
 y_sort_enabled = true
@@ -36,7 +37,7 @@ position = Vector2(0, -516)
 shape = SubResource("RectangleShape2D_tipki")
 
 [node name="Wall_1" type="CollisionShape2D" parent="WorldBounds" unique_id=1717277857]
-position = Vector2(0, 496)
+position = Vector2(0, 560)
 shape = SubResource("RectangleShape2D_85g3d")
 
 [node name="Wall_2" type="CollisionShape2D" parent="WorldBounds" unique_id=2068498414]
@@ -59,6 +60,9 @@ motion_mode = 1
 
 [node name="DeepForestBorder" type="Node2D" parent="WorldObjects"]
 script = ExtResource("7_forest")
+
+[node name="SouthBeachBorder" type="Node2D" parent="WorldObjects"]
+script = ExtResource("8_beach")
 
 [node name="InventoryUI" type="CanvasLayer" parent="." unique_id=1874678553 instance=ExtResource("4_o6xl0")]
 layer = 10

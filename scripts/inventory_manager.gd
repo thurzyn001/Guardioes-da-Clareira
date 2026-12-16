@@ -398,6 +398,7 @@ func _register_default_items() -> void:
 	_register("grass", "Grama", "Fibras de grama colhidas no chão com a espada.", "res://assets/sprites/items/grass.png", false, "", 0, "", 0, 99)
 	_register("sap", "Seiva", "Seiva dourada colhida de árvores da clareira.", "res://assets/sprites/items/sap.png", false, "", 0, "", 0, 99)
 	_register("stick", "Graveto", "Obtido de árvores ou refinado a partir de madeira.", "res://assets/sprites/items/stick.png", false, "", 0, "", 0, 99)
+	_register("shell", "Concha", "Uma concha lisa trazida pelas ondas da praia.", "res://assets/sprites/items/shell.png", false, "", 0, "", 0, 99)
 	_register("chest", "Baú", "Baú de madeira construído com 8 madeiras.", "res://assets/sprites/items/chest.png", false, "", 0, "", 0, 16, "", "chest")
 	_register("simple_torch", "Tocha Simples", "Fonte de luz feita com grama, seiva e gravetos (WIP).", "res://assets/sprites/items/simple_torch.png", false, "", 0, "", 0, 1)
 	_register("watcher_backpack", "Mochila do Vigia", "Expande o inventário para 3 fileiras.", "res://assets/sprites/starter_backpack.png", false, "", 0, "", 0, 1, "backpack")

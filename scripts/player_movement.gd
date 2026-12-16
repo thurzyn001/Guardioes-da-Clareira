@@ -131,9 +131,25 @@ func check_sprint_bonk(player: CharacterBody2D, pre_slide_vel: Vector2, input_di
 	for i in range(player.get_slide_collision_count()):
 		var col := player.get_slide_collision(i)
 		var collider := col.get_collider()
-		# Bonk against any solid world obstacle hit head-on while sprinting
+		# Bonk against solid world obstacles hit head-on while sprinting, never against ocean water!
 		if collider is Node2D and collider != player:
+			if (collider as Node).is_in_group("water_barrier"):
+				continue
 			var normal := col.get_normal()
 			if input_dir.normalized().dot(-normal) > 0.55:
 				return {"normal": normal, "collider": collider}
 	return {}
+
+
+func check_water_edge_contact(player: CharacterBody2D, input_dir: Vector2) -> Vector2:
+	if input_dir == Vector2.ZERO:
+		return Vector2.ZERO
+	var norm_in := input_dir.normalized()
+	for i in range(player.get_slide_collision_count()):
+		var col := player.get_slide_collision(i)
+		var collider := col.get_collider()
+		if collider is Node and (collider as Node).is_in_group("water_barrier"):
+			var normal := col.get_normal()
+			if norm_in.dot(-normal) > 0.35:
+				return normal
+	return Vector2.ZERO

@@ -12,6 +12,7 @@ flowchart TD
     Main --> Player["Player<br/>player.gd + 5 componentes"]
     Main --> Spawner["WorldSpawner<br/>world_spawner.gd + LoreLetterSpawner"]
     Main --> Forest["DeepForestBorder<br/>deep_forest_border.gd"]
+    Main --> Beach["SouthBeachBorder<br/>south_beach_border.gd + Fauna praiana"]
     Main --> Ambience["NatureAmbience<br/>nature_ambience.gd"]
     Main --> UI["InventoryUI<br/>inventory_ui.gd + Importantes/Reader/Locator"]
     Spawner --> Harvestable["Tree / Rock<br/>harvestable.gd"]
@@ -46,7 +47,8 @@ flowchart TD
 - `WorldBounds`: colisões que limitam a área jogável
 - `WorldObjects`: contêiner Y-sorted onde ficam jogador, recursos e floresta
 - `Player`: instância de `scenes/player.tscn`
-- `DeepForestBorder`: muro, pinheiros, lanternas e placas de lore
+- `DeepForestBorder`: muro, pinheiros, lanternas e limite norte da floresta profunda
+- `SouthBeachBorder`: praia ao sul com transição de areia, mar com ondas animadas, coqueiros, flora/conchas, mini porto caminhável com barquinho, som de ondas por proximidade e fauna costeira (`CritterCrab`, `CritterFish`, `CritterSeagull`)
 - `InventoryUI`: hotbar, mochila, pausa e painéis
 - `CursorDot`: cursor customizado
 - `NatureAmbience`: pássaros, folhas, vento e bichinhos

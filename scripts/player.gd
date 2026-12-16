@@ -64,6 +64,9 @@ var _is_running: bool = false
 var _is_sitting: bool = false
 var _is_sleeping: bool = false
 var _is_teetering: bool = false
+var _water_fear_cooldown: float = 0.0
+var _water_fear_timer: float = 0.0
+var _water_fear_tween: Tween = null
 
 var _stamina_ctrl := StaminaComp.new()
 var _movement := MovementComp.new()
@@ -244,6 +247,10 @@ func _cancel_special_wake_state() -> void:
 func _physics_process(delta: float) -> void:
 	_fx.update_camera(delta)
 	_movement.tick_timers(delta)
+	if _water_fear_cooldown > 0.0:
+		_water_fear_cooldown = maxf(0.0, _water_fear_cooldown - delta)
+	if _water_fear_timer > 0.0:
+		_water_fear_timer = maxf(0.0, _water_fear_timer - delta)
 
 	if _is_acting:
 		_anim.action_timer -= delta
@@ -329,8 +336,14 @@ func _physics_process(delta: float) -> void:
 	var pre_slide_vel := velocity
 	move_and_slide()
 
-	# Check face-first sprint collision into any solid obstacle
-	if _is_running and not airborne and _movement.bonk_cooldown <= 0.0:
+	# Stepping/running into ocean water triggers a timid recoil & swim warning instead of a wall bonk
+	if wants_move and not airborne and _water_fear_cooldown <= 0.0:
+		var water_normal := _movement.check_water_edge_contact(self, input_dir)
+		if water_normal != Vector2.ZERO:
+			_trigger_water_fear(water_normal, input_dir.normalized())
+
+	# Check face-first sprint collision into any solid obstacle (water barriers are excluded)
+	if _is_running and not airborne and _movement.bonk_cooldown <= 0.0 and _water_fear_timer <= 0.0:
 		var bonk := _movement.check_sprint_bonk(self, pre_slide_vel, input_dir, move_speed * 1.1)
 		if not bonk.is_empty():
 			_trigger_bonk(bonk["normal"], input_dir.normalized(), bonk["collider"] as Node)
@@ -432,6 +445,39 @@ func _trigger_bonk(push_normal: Vector2, impact_dir: Vector2, hit_node: Node) ->
 			hit_node.hit_particles.emitting = true
 			hit_node._play_immune_clink(global_position)
 	_anim.play_state_anim(anim_sprite, "bonk", true)
+
+
+func _trigger_water_fear(push_normal: Vector2, approach_dir: Vector2) -> void:
+	_cancel_fidget()
+	_is_running = false
+	_water_fear_cooldown = 1.65
+	_water_fear_timer = 0.36
+	_anim.idle_timer = 0.0
+
+	# Face the water briefly while hopping timidly backwards with a nervous shiver
+	_anim.body_sector = _anim.vector_to_sector(approach_dir)
+	_apply_body_orientation()
+	velocity = push_normal * 78.0
+	_movement.z_velocity = 54.0
+	_movement.z_height = maxf(_movement.z_height, _movement.ground_z + 0.15)
+	AudioManager.play_sfx("water_splash", 0.14, -9.0)
+
+	if _water_fear_tween and _water_fear_tween.is_running():
+		_water_fear_tween.kill()
+	if is_inside_tree():
+		_water_fear_tween = create_tween()
+		_water_fear_tween.tween_property(anim_sprite, "scale", Vector2(0.88, 1.14), 0.06)
+		_water_fear_tween.tween_property(anim_sprite, "rotation", -0.11, 0.05)
+		_water_fear_tween.tween_property(anim_sprite, "rotation", 0.11, 0.06)
+		_water_fear_tween.tween_property(anim_sprite, "rotation", -0.06, 0.05)
+		_water_fear_tween.tween_property(anim_sprite, "rotation", 0.0, 0.06)
+		_water_fear_tween.parallel().tween_property(anim_sprite, "scale", Vector2.ONE, 0.08)
+
+	var tree := get_tree()
+	if tree:
+		var beach := tree.get_first_node_in_group("south_beach_border")
+		if beach and beach.has_method("show_water_fear_warning"):
+			beach.call("show_water_fear_warning", global_position)
 
 
 func _update_idle_sleep_progression(delta: float, is_moving: bool, airborne: bool, is_tired_state: bool) -> void:
@@ -677,7 +723,7 @@ func import_save_state(data: Dictionary) -> void:
 	var raw_pos: Variant = data.get("position", null)
 	if raw_pos is Array and (raw_pos as Array).size() >= 2:
 		var px := clampf(float(raw_pos[0]), -465.0, 465.0)
-		var py := clampf(float(raw_pos[1]), -445.0, 465.0)
+		var py := clampf(float(raw_pos[1]), -445.0, 520.0)
 		global_position = Vector2(px, py)
 	velocity = Vector2.ZERO
 	_is_acting = false

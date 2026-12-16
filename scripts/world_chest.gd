@@ -10,6 +10,7 @@ const CLOSED_TEX := preload("res://assets/sprites/items/chest.png")
 const OPEN_TEX := preload("res://assets/sprites/world_chest_open.png")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 const PlacementGridScript := preload("res://scripts/placement_grid.gd")
+const WorldKeyPromptScript := preload("res://scripts/world_key_prompt.gd")
 
 var slots: Array[Dictionary] = []
 var max_hp: int = 3
@@ -22,7 +23,7 @@ var _pulse_time: float = 0.0
 var _sprite: Sprite2D
 var _hp_bar_bg: ColorRect
 var _hp_bar_fill: ColorRect
-var _prompt_label: Label
+var _prompt_label: WorldKeyPrompt
 var _hit_tween: Tween
 var _base_sprite_pos := Vector2(0.0, -5.0)
 
@@ -77,18 +78,8 @@ func _build_visuals() -> void:
 	_hp_bar_fill.size = Vector2(12.0, 1.0)
 	_hp_bar_bg.add_child(_hp_bar_fill)
 
-	_prompt_label = Label.new()
-	_prompt_label.text = "[R / Clique] Abrir"
-	_prompt_label.position = Vector2(-26.0, -24.0)
-	_prompt_label.custom_minimum_size = Vector2(52.0, 12.0)
-	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_prompt_label.add_theme_font_size_override("font_size", 7)
-	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72, 1.0))
-	_prompt_label.add_theme_color_override("font_outline_color", Color(0.16, 0.10, 0.14, 0.98))
-	_prompt_label.add_theme_constant_override("outline_size", 2)
-	_prompt_label.visible = false
-	_prompt_label.z_index = 25
+	_prompt_label = WorldKeyPromptScript.new()
+	_prompt_label.set_anchor_pos(Vector2(0.0, -19.0))
 	add_child(_prompt_label)
 
 
@@ -111,8 +102,6 @@ func _process(delta: float) -> void:
 	)
 	_player_near = not blocked and player.global_position.distance_to(global_position) <= 38.0
 	_prompt_label.visible = _player_near
-	if _player_near:
-		_prompt_label.position.y = -24.0 + sin(_pulse_time * 4.5) * 1.1
 
 
 func _unhandled_input(event: InputEvent) -> void:

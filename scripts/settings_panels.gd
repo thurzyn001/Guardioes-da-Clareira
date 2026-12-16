@@ -263,6 +263,7 @@ static func build_sound_content(owner_node: Node, list_w: float = 248.0, scroll_
 	var nature_channels := [
 		["sfx", "inv_move"],
 		["fauna", "bird_1"],
+		["sea", "wave_break_soft"],
 		["wind", "wind_gust"],
 		["grass", "grass_swish"],
 		["leaves", "leaf_rustle"],

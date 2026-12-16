@@ -5,9 +5,13 @@ extends Area2D
 signal cut(node: GrassTuft)
 
 const GRASS_SHEET := preload("res://assets/sprites/grass_tuft_sheet.png")
+const BEACH_GRASS_SHEET := preload("res://assets/sprites/beach_grass_sheet.png")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 
 static var _shared_frames: SpriteFrames = null
+static var _beach_frames: SpriteFrames = null
+
+@export var is_beach_variant: bool = false
 
 @onready var anim_sprite: AnimatedSprite2D = $AnimatedSprite2D
 
@@ -32,24 +36,31 @@ func _process(delta: float) -> void:
 
 
 func _get_or_build_frames() -> SpriteFrames:
+	if is_beach_variant:
+		if _beach_frames != null:
+			return _beach_frames
+		_beach_frames = _build_sheet_frames(BEACH_GRASS_SHEET)
+		return _beach_frames
 	if _shared_frames != null:
 		return _shared_frames
+	_shared_frames = _build_sheet_frames(GRASS_SHEET)
+	return _shared_frames
 
+
+func _build_sheet_frames(sheet: Texture2D) -> SpriteFrames:
 	var sf := SpriteFrames.new()
 	sf.remove_animation("default")
 	var cols: Array[AtlasTexture] = []
 	for c in range(6):
 		var atlas := AtlasTexture.new()
-		atlas.atlas = GRASS_SHEET
+		atlas.atlas = sheet
 		atlas.region = Rect2(c * 24, 0, 24, 24)
 		cols.append(atlas)
 
 	_add_anim(sf, "idle", cols, [0, 1, 0, 2], 4.2, true)
 	_add_anim(sf, "brush", cols, [3, 1, 4, 2, 0], 13.0, false)
 	_add_anim(sf, "whirl", cols, [3, 5, 4, 5, 3, 5, 4, 0], 14.0, false)
-
-	_shared_frames = sf
-	return _shared_frames
+	return sf
 
 
 func _add_anim(sf: SpriteFrames, anim_name: StringName, cols: Array[AtlasTexture], indices: Array, fps: float, loop: bool) -> void:

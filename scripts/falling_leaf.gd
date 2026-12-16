@@ -17,10 +17,12 @@ var _swirl_host: Node2D = null
 var _orbit_radius: float = 10.0
 var _orbit_angle: float = 0.0
 var _orbit_speed: float = 5.5
+var _custom_texture: Texture2D = null
 
 
-func setup_drop(start_pos: Vector2) -> void:
+func setup_drop(start_pos: Vector2, p_texture: Texture2D = null) -> void:
 	position = start_pos
+	_custom_texture = p_texture
 	_wind_mode = false
 	_lifetime = randf_range(1.5, 2.2)
 	_vel = Vector2(randf_range(-8.0, 8.0), randf_range(12.0, 20.0))
@@ -47,7 +49,8 @@ func setup_swirl(swirl_host: Node2D, radius: float, start_angle: float, duration
 
 
 func _ready() -> void:
-	texture = LEAF_TEX
+	texture = _custom_texture if _custom_texture != null else LEAF_TEX
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	z_index = 25
 	_phase = randf() * TAU
 	_spin_speed = randf_range(-3.5, 3.5)

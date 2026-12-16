@@ -4,12 +4,13 @@ extends RefCounted
 
 const AMBIENT_WIND_PATH := "res://assets/audio/ambient/wind_grass.wav"
 
-const CHANNEL_ORDER := ["music", "sfx", "fauna", "wind", "grass", "leaves"]
+const CHANNEL_ORDER := ["music", "sfx", "fauna", "sea", "wind", "grass", "leaves"]
 
 const CHANNELS := {
 	"music": {"bus": "Music", "send": "Master", "label": "Música", "default_vol": 0.55},
 	"sfx": {"bus": "SFX", "send": "Master", "label": "Efeitos (geral)", "default_vol": 0.80},
 	"fauna": {"bus": "Fauna", "send": "SFX", "label": "Fauna", "default_vol": 0.75},
+	"sea": {"bus": "Sea", "send": "SFX", "label": "Mar", "default_vol": 0.78},
 	"wind": {"bus": "Wind", "send": "SFX", "label": "Vento", "default_vol": 0.70},
 	"grass": {"bus": "Grass", "send": "SFX", "label": "Grama", "default_vol": 0.75},
 	"leaves": {"bus": "Leaves", "send": "SFX", "label": "Folhas", "default_vol": 0.75},
@@ -58,6 +59,19 @@ const SFX_DEFS := {
 	"leaf_rustle_1": {"path": "res://assets/audio/ambient/leaf_rustle_1.wav", "bus": "Leaves"},
 	"leaf_rustle_2": {"path": "res://assets/audio/ambient/leaf_rustle_2.wav", "bus": "Leaves"},
 	"leaf_rustle_3": {"path": "res://assets/audio/ambient/leaf_rustle_3.wav", "bus": "Leaves"},
+	"ocean_waves": {"path": "res://assets/audio/ambient/ocean_waves.wav", "bus": "Sea"},
+	"wave_break_soft_1": {"path": "res://assets/audio/ambient/wave_break_soft_1.wav", "bus": "Sea"},
+	"wave_break_soft_2": {"path": "res://assets/audio/ambient/wave_break_soft_2.wav", "bus": "Sea"},
+	"wave_break_strong": {"path": "res://assets/audio/ambient/wave_break_strong.wav", "bus": "Sea"},
+	"wave_recede": {"path": "res://assets/audio/ambient/wave_recede.wav", "bus": "Sea"},
+	"rock_crash_1": {"path": "res://assets/audio/ambient/rock_crash_1.wav", "bus": "Sea"},
+	"rock_crash_2": {"path": "res://assets/audio/ambient/rock_crash_2.wav", "bus": "Sea"},
+	"seagull_1": {"path": "res://assets/audio/ambient/seagull_1.wav", "bus": "Fauna"},
+	"seagull_2": {"path": "res://assets/audio/ambient/seagull_2.wav", "bus": "Fauna"},
+	"seagull_3": {"path": "res://assets/audio/ambient/seagull_3.wav", "bus": "Fauna"},
+	"water_splash_1": {"path": "res://assets/audio/ambient/water_splash_1.wav", "bus": "Fauna"},
+	"water_splash_2": {"path": "res://assets/audio/ambient/water_splash_2.wav", "bus": "Fauna"},
+	"crab_scuttle": {"path": "res://assets/audio/ambient/crab_scuttle.wav", "bus": "Fauna"},
 }
 
 const SFX_GROUPS := {
@@ -65,6 +79,10 @@ const SFX_GROUPS := {
 	"axe_wood": ["axe_wood", "axe_wood_1", "axe_wood_2", "axe_wood_3"],
 	"pick_stone": ["pick_stone", "pick_stone_1", "pick_stone_2", "pick_stone_3"],
 	"bird": ["bird_1", "bird_2", "bird_3", "bird_4", "bird_5", "bird_6"],
+	"seagull": ["seagull_1", "seagull_2", "seagull_3"],
+	"water_splash": ["water_splash_1", "water_splash_2"],
+	"wave_break_soft": ["wave_break_soft_1", "wave_break_soft_2"],
+	"rock_crash": ["rock_crash_1", "rock_crash_2"],
 	"wind_gust": ["wind_gust", "wind_gust_1", "wind_gust_2"],
 	"grass_swish": ["grass_swish", "grass_swish_1", "grass_swish_2", "grass_swish_3"],
 	"leaf_rustle": ["leaf_rustle", "leaf_rustle_1", "leaf_rustle_2", "leaf_rustle_3"],

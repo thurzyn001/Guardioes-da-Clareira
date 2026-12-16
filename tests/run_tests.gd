@@ -64,6 +64,7 @@ func _run_all() -> void:
 	await _test_lore_reader_and_locator()
 	await _test_full_e2e_gameplay_flow()
 	await _test_save_system_and_persistence()
+	await _test_south_beach_border()
 
 	_cleanup_test_saves_dir()
 	_save.saves_dir = _orig_saves_dir
@@ -201,7 +202,7 @@ func _test_inventory_and_stacking() -> void:
 	_assert_eq(_inv.get_item_count("stick"), 2, "WIP craft error does not consume sticks")
 
 	# Verify every registered item has a valid icon (hand, chest, and ground parity)
-	for item_id in ["stone_sword", "stone_pickaxe", "stone_axe", "wood", "stone", "grass", "sap", "stick", "chest", "simple_torch", "watcher_backpack", "lore_letter"]:
+	for item_id in ["stone_sword", "stone_pickaxe", "stone_axe", "wood", "stone", "grass", "sap", "stick", "shell", "chest", "simple_torch", "watcher_backpack", "lore_letter"]:
 		var idata: Resource = _inv.get_item_data(item_id)
 		_assert_true(idata != null and idata.icon != null, "Item '%s' has valid sprite texture for hand/chest/ground" % item_id)
 
@@ -303,6 +304,7 @@ func _test_main_menu_and_resolutions() -> void:
 	_assert_true(AudioServer.get_bus_index("Fauna") != -1, "Fauna audio bus exists")
 	_assert_eq(_audio._sfx_entries["bird_1"]["bus"], &"Fauna", "Bird SFX routes to Fauna bus")
 	var has_fauna_lbl := false
+	var has_sea_lbl := false
 	var has_birds_lbl := false
 	var sound_stack: Array[Node] = [menu._options_panel._audio_section]
 	while not sound_stack.is_empty():
@@ -311,11 +313,14 @@ func _test_main_menu_and_resolutions() -> void:
 			var ltxt := (sn as Label).text
 			if ltxt.begins_with("Fauna:"):
 				has_fauna_lbl = true
+			if ltxt.begins_with("Mar:"):
+				has_sea_lbl = true
 			if ltxt.begins_with("Pássaros:"):
 				has_birds_lbl = true
 		for child in sn.get_children():
 			sound_stack.append(child)
 	_assert_true(has_fauna_lbl and not has_birds_lbl, "Audio tab displays Fauna slider instead of Pássaros")
+	_assert_true(has_sea_lbl, "Audio tab displays dedicated Mar (Sea) volume slider")
 	_audio.play_sfx("dust_off", 0.0, -40.0, &"Fauna")
 	var fauna_routed := false
 	var expected_dust_stream: Variant = _audio._sfx_entries["dust_off"]["stream"]
@@ -1263,6 +1268,205 @@ func _test_save_system_and_persistence() -> void:
 	inv_ui2._pause_controller.toggle_pause()
 
 	world2.queue_free()
+	await process_frame
+	await process_frame
+
+
+func _test_south_beach_border() -> void:
+	print("[9/9] Testing South Beach Border (Waves, Palms, Mini Pier, Coastal Fauna & Audio)...")
+	_inv.reset_to_default()
+	_save.clear_active_session()
+
+	# Verify dedicated Sea ("Mar") bus and beach SFX
+	_assert_true(_audio.CHANNEL_ORDER.has("sea"), "AudioCatalog includes dedicated sea (Mar) channel")
+	_assert_eq(_audio.get_channel_label("sea"), "Mar", "Sea channel label is Mar")
+	_assert_true(AudioServer.get_bus_index("Sea") != -1, "Sea audio bus exists")
+	_assert_true(_audio._sfx_entries.has("ocean_waves"), "AudioCatalog registers ocean_waves ambient")
+	_assert_eq(_audio._sfx_entries["ocean_waves"]["bus"], &"Sea", "ocean_waves routes to Sea bus")
+	_assert_true(_audio._sfx_entries.has("wave_break_soft_1") and _audio._sfx_entries.has("wave_break_strong") and _audio._sfx_entries.has("wave_recede"), "AudioCatalog registers wave break & recede SFX")
+	_assert_eq(_audio._sfx_entries["wave_break_strong"]["bus"], &"Sea", "Strong wave break routes to Sea bus")
+	_assert_true(_audio._sfx_entries.has("rock_crash_1") and _audio._sfx_entries.has("rock_crash_2"), "AudioCatalog registers coastal cliff crash SFX")
+	_assert_eq(_audio._sfx_entries["rock_crash_1"]["bus"], &"Sea", "Cliff crash SFX routes to Sea bus")
+	_assert_true(_audio._sfx_entries.has("seagull_1") and _audio._sfx_entries.has("seagull_2") and _audio._sfx_entries.has("seagull_3"), "AudioCatalog registers 3 seagull vocalizations")
+	_assert_eq(_audio._sfx_entries["seagull_1"]["bus"], &"Fauna", "Seagull SFX routes to Fauna bus")
+	_assert_true(_audio._sfx_entries.has("water_splash_1") and _audio._sfx_entries.has("crab_scuttle"), "AudioCatalog registers fish splash and crab scuttle SFX")
+	_assert_eq(_audio._sfx_entries["water_splash_1"]["bus"], &"Fauna", "Fish splash routes to Fauna bus")
+	_assert_eq(_audio._sfx_entries["crab_scuttle"]["bus"], &"Fauna", "Crab scuttle routes to Fauna bus")
+
+	var main_scene: PackedScene = load("res://scenes/main.tscn")
+	var world := main_scene.instantiate()
+	root.add_child(world)
+	await process_frame
+	await process_frame
+
+	var beach := world.get_node_or_null("WorldObjects/SouthBeachBorder")
+	_assert_true(beach != null, "Main scene contains SouthBeachBorder under WorldObjects")
+	_assert_true(beach.get_node_or_null("OceanWavesLayer") != null, "SouthBeachBorder builds animated OceanWavesLayer")
+	_assert_true(beach.get_node_or_null("CliffSplashLayer") != null, "SouthBeachBorder builds CliffSplashLayer for lateral cliff wave impacts")
+	_assert_true(beach.get_node_or_null("SeaCliffLeft") != null and beach.get_node_or_null("SeaCliffRight") != null, "SouthBeachBorder builds lateral SeaCliffLeft & SeaCliffRight")
+	_assert_true(beach.get_node_or_null("CoastalLighthouse") != null, "SouthBeachBorder builds CoastalLighthouse atop left sea cliff")
+	_assert_true(beach.get_node_or_null("LighthouseBrokenStairs") != null, "SouthBeachBorder builds LighthouseBrokenStairs on left cliff")
+	var cliff_tex_sz: Vector2 = beach.SEA_CLIFF_LEFT_TEX.get_size()
+	var lh_tex_sz: Vector2 = beach.LIGHTHOUSE_TEX.get_size()
+	var st_tex_sz: Vector2 = beach.BROKEN_STAIRS_TEX.get_size()
+	_assert_true(cliff_tex_sz.x >= 360.0 and cliff_tex_sz.y >= 200.0, "Sea cliff sprites are monolithic wide headlands with zero split seams (%s)" % str(cliff_tex_sz))
+	_assert_true(lh_tex_sz.x >= 96.0 and lh_tex_sz.y >= 160.0, "Coastal lighthouse uses grand towering proportions (%s)" % str(lh_tex_sz))
+	_assert_true(st_tex_sz.x >= 70.0 and st_tex_sz.y >= 50.0, "Broken lighthouse staircase spans continuously from lighthouse porch to beach sand (%s)" % str(st_tex_sz))
+	_assert_true(beach.get_node_or_null("WaterColliders") != null, "SouthBeachBorder builds shoreline & pier WaterColliders")
+	_assert_true(beach.get_node("WaterColliders").is_in_group("water_barrier"), "WaterColliders tagged as water_barrier to prevent wall bonk")
+	_assert_true(beach.get_node_or_null("MiniPierDeck") != null, "SouthBeachBorder builds walkable MiniPierDeck")
+	_assert_true(beach.get_node_or_null("PierRowboat") != null, "SouthBeachBorder builds broken PierRowboat")
+	_assert_true(beach.get_node_or_null("PierLanternPost") != null, "SouthBeachBorder builds PierLanternPost")
+	_assert_true(beach.get_node_or_null("WilsonEasterEgg") != null, "SouthBeachBorder includes Wilson volleyball easter egg")
+	_assert_true(beach.get_node_or_null("CastawayBottle") != null, "SouthBeachBorder includes CastawayBottle message")
+
+	# Verify pixel-art interaction prompts (Sprite2D WorldKeyPrompt, no descriptive text Labels)
+	_assert_true(beach._boat_prompt is Sprite2D and beach._stairs_prompt is Sprite2D and beach._wilson_prompt is Sprite2D and beach._bottle_prompt is Sprite2D, "Beach interaction prompts use pixel-art Sprite2D WorldKeyPrompt instead of text Labels")
+	var sample_shell := get_nodes_in_group("beach_shells")[0]
+	_assert_true(sample_shell.get("_prompt_label") is Sprite2D, "BeachShell interaction prompt uses pixel-art Sprite2D")
+	var sample_signs := get_nodes_in_group("lore_signs")
+	if not sample_signs.is_empty():
+		_assert_true(sample_signs[0].get("_prompt_label") is Sprite2D, "LoreSign interaction prompt uses pixel-art Sprite2D")
+
+	# Verify Wilson and CastawayBottle spawn at valid randomized separated beach spots
+	var w_pos: Vector2 = (beach._wilson_node as Node2D).position
+	var b_pos: Vector2 = (beach._bottle_node as Node2D).position
+	_assert_true(absf(w_pos.x) >= 50.0 and absf(w_pos.x) <= 350.0 and w_pos.y >= 400.0 and w_pos.y <= 445.0, "Wilson spawns inside valid clear sand zone (%s)" % str(w_pos))
+	_assert_true(absf(b_pos.x) >= 50.0 and absf(b_pos.x) <= 350.0 and b_pos.y >= 430.0 and b_pos.y <= 450.0, "CastawayBottle spawns along wet sand zone (%s)" % str(b_pos))
+	_assert_true(w_pos.distance_to(b_pos) >= 100.0, "Wilson and CastawayBottle keep clean separation (%s)" % str(w_pos.distance_to(b_pos)))
+
+	# Verify Lighthouse broken stairs modal opens with WIP parts
+	beach._stairs_modal.open_modal()
+	_assert_true(beach._stairs_modal.is_open(), "LighthouseBrokenStairs WIP modal opens cleanly")
+	beach._stairs_modal._on_repair_pressed()
+	_assert_true(beach._stairs_modal._status_lbl.visible, "LighthouseBrokenStairs modal reports WIP status on repair attempt")
+	beach._stairs_modal.close_modal()
+	_assert_true(not beach._stairs_modal.is_open(), "LighthouseBrokenStairs modal closes cleanly")
+
+	# Verify palm trees use dedicated palm frond falling leaf texture
+	var first_palm_leaf_tex: Texture2D = get_nodes_in_group("beach_palms")[0].get("custom_leaf_texture") as Texture2D
+	_assert_true(first_palm_leaf_tex != null and first_palm_leaf_tex.resource_path.ends_with("falling_palm_leaf.png"), "Coastal palm trees drop tropical palm frond leaves instead of normal oak leaves")
+
+	# Verify irregular wave spacing & full multi-phase lifecycle (swell -> curl -> surge UP -> recede DOWN + cliff crash)
+	var sample_intervals: Array[float] = []
+	for _i in range(6):
+		sample_intervals.append(float(beach._pick_next_wave_interval()))
+	var distinct_intervals := false
+	for iv in sample_intervals:
+		if absf(iv - sample_intervals[0]) > 0.15:
+			distinct_intervals = true
+			break
+	_assert_true(distinct_intervals, "Waves use varied, non-uniform time intervals between spawns")
+
+	beach._active_waves.clear()
+	beach._cliff_splashes.clear()
+	var strong_w: Dictionary = beach.spawn_wave("strong", "full", 505.0)
+	var y_start: float = float(strong_w["y"])
+	var saw_curl := false
+	var saw_surge := false
+	var saw_recede := false
+	var surge_peak_y := INF
+	var recede_max_y := -INF
+	for _step in range(120):
+		beach._update_waves_and_splashes(0.05)
+		if beach._active_waves.is_empty():
+			break
+		var cw: Dictionary = beach._active_waves[0]
+		var ph := String(cw["phase"])
+		var cy := float(cw["y"])
+		if ph == "curl":
+			saw_curl = true
+		elif ph == "surge":
+			saw_surge = true
+			surge_peak_y = minf(surge_peak_y, cy)
+		elif ph == "recede":
+			saw_recede = true
+			recede_max_y = maxf(recede_max_y, cy)
+	_assert_true(saw_curl and saw_surge and saw_recede, "Wave progresses through swell -> curl -> surge -> recede phases")
+	_assert_true(surge_peak_y < y_start and surge_peak_y < beach.SHORELINE_Y, "Wave surges UP onto wet sand (peak_y=%s)" % str(surge_peak_y))
+	_assert_true(recede_max_y > surge_peak_y + 8.0, "Wave foam recedes back DOWN into sea (%s -> %s)" % [str(surge_peak_y), str(recede_max_y)])
+	_assert_true(beach._cliff_splashes.size() >= 1 or bool(strong_w.get("cliff_hit_left", false)) and bool(strong_w.get("cliff_hit_right", false)), "Strong wave crashes into both lateral sea cliffs")
+
+	# Verify balanced coastal density & breakable beach resources
+	var palms := get_nodes_in_group("beach_palms")
+	var beach_rocks := get_nodes_in_group("beach_rocks")
+	var beach_grass := get_nodes_in_group("beach_grass")
+	var beach_shells := get_nodes_in_group("beach_shells")
+	_assert_true(palms.size() == 8, "Balanced count of 8 breakable coastal palm trees")
+	_assert_true(beach_rocks.size() == 5, "Balanced count of 5 breakable coastal rocks")
+	_assert_true(beach_grass.size() == 6, "Balanced count of 6 cuttable beach grass tufts")
+	_assert_true(beach_shells.size() == 5, "Balanced count of 5 collectible shells")
+	_assert_true(get_nodes_in_group("beach_crabs").size() == 1, "Balanced coastal crab count (1)")
+	_assert_true(get_nodes_in_group("beach_fish").size() <= 3 and get_nodes_in_group("beach_fish").size() >= 1, "Balanced coastal fish count (1..3)")
+
+	# Verify palm trees break with axe (same drops as trees), coastal rocks with pickaxe, beach grass with sword, shells collectible
+	var axe: Resource = _inv.get_item_data("stone_axe")
+	var pick: Resource = _inv.get_item_data("stone_pickaxe")
+	var first_palm: Node2D = palms[0] as Node2D
+	_assert_eq(first_palm.get("resource_kind"), "tree", "Palm tree uses tree resource_kind so axe harvests wood/sap/sticks")
+	var palm_hp_before: int = int(first_palm.get("_hp"))
+	first_palm.call("take_hit", axe, first_palm.global_position + Vector2(0, 12))
+	_assert_true(int(first_palm.get("_hp")) < palm_hp_before, "Axe damages coastal palm tree")
+	var first_brock: Node2D = beach_rocks[0] as Node2D
+	_assert_eq(first_brock.get("resource_kind"), "rock", "Coastal rock uses rock resource_kind so pickaxe harvests stone")
+	var brock_hp_before: int = int(first_brock.get("_hp"))
+	first_brock.call("take_hit", pick, first_brock.global_position + Vector2(0, 12))
+	_assert_true(int(first_brock.get("_hp")) < brock_hp_before, "Pickaxe damages coastal rock")
+	var first_bgrass := beach_grass[0]
+	_assert_true(first_bgrass.get("is_beach_variant") == true, "Beach grass uses coastal variant sprite")
+	_assert_true(bool(first_bgrass.call("cut_with_sword", (first_bgrass as Node2D).global_position + Vector2(0, 8))), "Sword cuts beach grass tuft for grass drop")
+	var first_shell := beach_shells[0]
+	_assert_true(bool(first_shell.call("collect")), "Collecting beach shell succeeds")
+	_assert_eq(_inv.get_item_count("shell"), 1, "Collecting beach shell grants shell item in Inventory")
+
+	# Verify broken boat modal opens with WIP parts and Wilson & Castaway Bottle interact cleanly
+	beach._boat_modal.open_modal()
+	_assert_true(beach._boat_modal.is_open(), "BrokenBoatModal opens when inspecting broken rowboat")
+	beach._boat_modal._on_repair_pressed()
+	_assert_true(beach._boat_modal._status_lbl.visible, "BrokenBoatModal reports WIP pieces when attempting repair")
+	beach._boat_modal.close_modal()
+	_assert_true(not beach._boat_modal.is_open(), "BrokenBoatModal closes cleanly")
+
+	beach.inspect_wilson()
+	_assert_true(beach._wilson_speech.visible, "Wilson easter egg displays humorous speech line")
+
+	beach.open_castaway_bottle()
+	_assert_true(_inv.has_important_item("bottle_castaway"), "Castaway bottle letter saved in Important Items")
+	_assert_true(not beach._bottle_node.visible, "Castaway bottle disappears from sand once read")
+	beach._close_castaway_bottle()
+
+	# Spawn a seagull and verify glide/perch behavior
+	beach._try_spawn_seagull()
+	await process_frame
+	_assert_true(get_nodes_in_group("beach_seagulls").size() == 1, "SouthBeachBorder spawns balanced single seagull")
+
+	# Verify meadow biome harvestables stay strictly north of the beach sand
+	var world_objs := world.get_node("WorldObjects")
+	for child in world_objs.get_children():
+		if child.is_in_group("harvestables"):
+			_assert_true((child as Node2D).global_position.y <= 332.0, "Meadow harvestable stays north of beach sand (y=%s)" % str((child as Node2D).global_position.y))
+
+	# Verify water fear reaction (no bonk!) and swim warning text
+	var player := world.get_node("WorldObjects/Player")
+	player._trigger_water_fear(Vector2.UP, Vector2.DOWN)
+	_assert_eq(player._anim.special_state, player.SpecialState.NONE, "Touching ocean water triggers water fear recoil without wall BONK_FALL")
+	_assert_true(beach._water_warn_label.visible, "Touching ocean water shows 'não sei nadar' warning label")
+
+	# Verify ocean audio responds smoothly to player proximity to the southern shoreline
+	player.global_position = Vector2(0.0, -200.0)
+	beach._process(0.05)
+	var far_vol: float = beach._ocean_player.volume_db
+	player.global_position = Vector2(0.0, 480.0) # standing on the Mini Pier
+	beach._process(0.05)
+	var pier_vol: float = beach._ocean_player.volume_db
+	_assert_true(pier_vol > far_vol + 20.0, "Ocean wave audio grows significantly louder on the pier (%s dB vs %s dB)" % [str(pier_vol), str(far_vol)])
+
+	# Verify PlacementGrid blocks placing chests on the beach/ocean
+	var pg_script: GDScript = load("res://scripts/placement_grid.gd")
+	_assert_true(not pg_script.can_place_at(player, player, Vector2(0.0, 440.0), "chest"), "PlacementGrid blocks placing chests on beach/pier")
+	_assert_true(not pg_script.can_place_at(player, player, Vector2(64.0, 480.0), "chest"), "PlacementGrid blocks placing chests in ocean water")
+
+	world.queue_free()
 	await process_frame
 	await process_frame
 

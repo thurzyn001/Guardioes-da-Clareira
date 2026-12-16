@@ -6,6 +6,7 @@ signal sign_read(sign_id: String)
 
 const LetterCatalog := preload("res://scripts/lore_letter_catalog.gd")
 const ReaderModalScript := preload("res://scripts/lore_reader_modal.gd")
+const WorldKeyPromptScript := preload("res://scripts/world_key_prompt.gd")
 const LETTER_TEX := preload("res://assets/sprites/lore_letter.png")
 
 const POEM_TEXT := """\"Além deste muro de pedra e de musgo,
@@ -30,7 +31,7 @@ var place_hint: String = "Encontrada caída no chão"
 var _sprite: Sprite2D
 var _shadow: Sprite2D
 var _glint_dot: Sprite2D
-var _prompt_label: Label
+var _prompt_label: WorldKeyPrompt
 var _owned_reader: LoreReaderModal = null
 var _is_open: bool = false
 var _closing: bool = false
@@ -92,7 +93,7 @@ func detach_to_ground() -> void:
 		else:
 			_sprite.position = _visual_offset
 	if _prompt_label:
-		_prompt_label.position = Vector2(-42.0, _visual_offset.y - 19.0)
+		_prompt_label.set_anchor_pos(Vector2(0.0, _visual_offset.y - 14.0))
 
 
 func _place_lbl_noop() -> bool:
@@ -161,18 +162,8 @@ func _build_sign_node() -> void:
 	_glint_dot.z_index = 2
 	add_child(_glint_dot)
 
-	_prompt_label = Label.new()
-	_prompt_label.text = "[R / Clique] Ler Carta"
-	_prompt_label.position = Vector2(-42.0, _visual_offset.y - 19.0)
-	_prompt_label.custom_minimum_size = Vector2(84.0, 12.0)
-	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_prompt_label.add_theme_font_size_override("font_size", 7)
-	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72, 1.0))
-	_prompt_label.add_theme_color_override("font_outline_color", Color(0.16, 0.10, 0.14, 0.98))
-	_prompt_label.add_theme_constant_override("outline_size", 2)
-	_prompt_label.visible = false
-	_prompt_label.z_index = 25
+	_prompt_label = WorldKeyPromptScript.new()
+	_prompt_label.set_anchor_pos(Vector2(0.0, _visual_offset.y - 14.0))
 	add_child(_prompt_label)
 
 
@@ -187,7 +178,7 @@ func _apply_anchor_visuals() -> void:
 		_glint_dot.position = _visual_offset + Vector2(4.0, -5.0)
 		_glint_dot.z_index = _letter_z + 1
 	if _prompt_label:
-		_prompt_label.position = Vector2(-42.0, _visual_offset.y - 19.0)
+		_prompt_label.set_anchor_pos(Vector2(0.0, _visual_offset.y - 14.0))
 
 
 func _get_reader_modal() -> LoreReaderModal:
@@ -213,8 +204,6 @@ func _process(delta: float) -> void:
 		var reading_other: bool = (player.get("is_reading_sign") == true and not _is_open) or player.get("is_in_cutscene") == true or player.get("is_using_chest") == true
 		_player_near = dist <= 36.0 and not _is_open and not Inventory.is_inventory_open and not get_tree().paused and not reading_other
 		_prompt_label.visible = _player_near
-		if _player_near:
-			_prompt_label.position.y = _visual_offset.y - 19.0 + sin(_pulse_time * 4.5) * 1.2
 
 	if _glint_dot:
 		_glint_dot.visible = not has_been_read and not _is_open

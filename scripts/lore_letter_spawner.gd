@@ -155,7 +155,7 @@ func _collect_anchor_buckets(container: Node2D) -> Dictionary:
 				var desc: Variant = host.call("get_lore_anchor_descriptor")
 				if desc is Dictionary and not desc.is_empty():
 					var pos: Vector2 = desc.get("world_pos", Vector2.INF)
-					if absf(pos.x) <= 435.0 and pos.y >= -445.0 and pos.y <= 435.0:
+					if absf(pos.x) <= 435.0 and pos.y >= -445.0 and pos.y <= 325.0:
 						_add_bucket_item(buckets, desc)
 
 	for custom in _custom_anchors:
@@ -193,7 +193,7 @@ func _sample_ground_anchors(container: Node2D) -> Array[Dictionary]:
 		Vector2(_rng.randf_range(48.0, 135.0), _rng.randf_range(-428.0, -325.0)),
 	]
 	for _i in range(48):
-		candidates.append(Vector2(_rng.randf_range(-390.0, 390.0), _rng.randf_range(-200.0, 390.0)))
+		candidates.append(Vector2(_rng.randf_range(-390.0, 390.0), _rng.randf_range(-200.0, 320.0)))
 
 	for pos in candidates:
 		if results.size() >= 24:

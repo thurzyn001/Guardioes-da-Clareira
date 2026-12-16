@@ -20,6 +20,7 @@ Prioridades:
 - [x] Aba **Crafting** (`CraftingCatalog`) com `Baú`, refinamento de `Gravetos` e `Tocha Simples` (marcada como WIP)
 - [x] Baús colocáveis (`WorldChest` + `ChestModal`) com grade verde de posicionamento válido (`PlacementGrid`) longe de muros, portão, paredes e recursos, e drop completo ao quebrar com o machado
 - [x] Mochilinha visível nas costas quando equipada e extensão sutil animada da capinha/cachecol (`PlayerBackVisuals`)
+- [x] Praia ao Sul (`SouthBeachBorder`): limite sul natural com transição de areia, rochedos laterais sólidos (`SeaCliffLeft`/`SeaCliffRight`), farol no alto do rochedo esquerdo com escada quebrada (WIP), ondas com ritmo variável (*swell → enrolar → subir → recuar*) + impactos fortes com spray/áudio próprio nos rochedos e canal **Mar** (`Sea`) no menu de Áudio, coqueiros (soltando folhas de palmeira)/pedras costeiras/grama praiana quebráveis, conchas coletáveis (`shell`), mini porto caminhável com barco quebrado inspecionável (WIP), reação de medo da água (*"não sei nadar"* sem *bonk*), Wilson e Carta na Garrafa em spawns aleatórios, prompts de interação em pixel art pura (`WorldKeyPrompt`) e fauna costeira equilibrada (`CritterCrab`, `CritterFish`, `CritterSeagull`)
 - [x] Sistema de Saves (`SaveManager` em `user://saves/*.json` + `SaveSlotsPanel`): criar saves com nome e data/hora de criação, continuar, editar nome, deletar com confirmação, salvar manualmente pela pausa e auto-salvar ao sair, persistindo jogador, inventário, equipamentos (`off_hand`, `backpack`), cartas, objetivos, recursos e baús colocados com seus itens
 - [x] Modos de exibição (`Janela`, `Janela em Tela Cheia`, `Tela Cheia`), canal de áudio `Fauna`, leitor em pergaminho (`LoreReaderModal`), setas de proximidade (`LoreLocatorHud`) e suíte automatizada de testes headless (`tests/run_tests.gd`)
 
@@ -27,7 +28,7 @@ Prioridades:
 
 ## Bugs e melhorias rápidas identificadas na auditoria
 
-- [ ] **P1 — Impedir respawn de `GrassTuft` em cima de `WorldChest`:** em `scripts/world_spawner.gd` (`_is_position_valid`), tufos de grama usam `check_physics = false` e não verificam o grupo `world_chests`; adicionar checagem de distância mínima contra `world_chests` (como já ocorre para `lore_signs` e `starter_backpacks`).
+- [x] **P1 — Impedir respawn de `GrassTuft` em cima de `WorldChest`:** em `scripts/world_spawner.gd` (`_is_position_valid`), adicionada checagem de distância mínima contra `world_chests` e `beach_palms`.
 - [ ] **P1 — Dimensionamento adaptativo no `ChestModal` sem mochila:** em `scripts/chest_ui.gd` (`_refresh`), ao ocultar as fileiras `6..17` quando o jogador está sem mochila equipada, chamar `_panel.reset_size()` (imediato + deferred) para cumprir a regra de dimensionamento adaptativo sem área vazia.
 - [ ] **P1 — Fechar inventário e baú ao clicar no backdrop escuro:** permitir fechar `InventoryUI` e `ChestModal` clicando fora do painel (no `ColorRect` de fundo), além de `Esc` / `E` / `X`, e exibir feedback leve quando a transferência rápida falhar por inventário/baú cheio.
 - [ ] **P1 — Eliminar avisos de vazamento no encerramento (`ObjectDB` / recursos estáticos):** investigar os `4` objetos `AudioStreamWAV`/`AudioStreamPlaybackWAV` restantes ao encerrar `AudioManager` e limpar caches estáticos (`GrassTuft._shared_frames`, `PlayerBackVisuals`) no shutdown para sair com `0` warnings no Godot.

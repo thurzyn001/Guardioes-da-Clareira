@@ -14,6 +14,7 @@ const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 @export var hit_particle_color: Color = Color(0.6, 0.88, 0.45, 1.0)
 @export var can_hold_lore_letter: bool = true
 @export var lore_anchor_offset: Vector2 = Vector2.ZERO
+@export var custom_leaf_texture: Texture2D = null
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var hit_particles: CPUParticles2D = $HitParticles
@@ -67,7 +68,7 @@ func rustle_leaves(leaf_count: int = 3) -> void:
 	if container:
 		for i in range(leaf_count):
 			var leaf := FallingLeaf.new()
-			leaf.setup_drop(global_position + Vector2(randf_range(-9.0, 9.0), randf_range(-19.0, -10.0)))
+			leaf.setup_drop(global_position + Vector2(randf_range(-9.0, 9.0), randf_range(-19.0, -10.0)), custom_leaf_texture)
 			container.call_deferred("add_child", leaf)
 	if not (_hit_tween and _hit_tween.is_running()):
 		sprite.position = _base_sprite_pos + Vector2(1, 0)
@@ -93,9 +94,23 @@ func take_hit(tool_item: ItemData, hit_origin: Vector2) -> void:
 
 	if _hp <= 0:
 		AudioManager.play_sfx("tree_break" if resource_kind == "tree" else "rock_break", 0.06, 0.0)
+		if resource_kind == "tree":
+			_spawn_hit_leaves(4)
 		_break_resource()
 	else:
 		AudioManager.play_sfx("axe_wood" if resource_kind == "tree" else "pick_stone", 0.08, -1.0)
+		if resource_kind == "tree":
+			_spawn_hit_leaves(2)
+
+
+func _spawn_hit_leaves(count: int) -> void:
+	var container := get_parent()
+	if container == null or not is_inside_tree():
+		return
+	for _i in range(count):
+		var leaf := FallingLeaf.new()
+		leaf.setup_drop(position + Vector2(randf_range(-10.0, 10.0), randf_range(-28.0, -14.0)), custom_leaf_texture)
+		container.call_deferred("add_child", leaf)
 
 
 func _play_immune_clink(hit_origin: Vector2) -> void:

@@ -76,7 +76,7 @@ func _process(delta: float) -> void:
 func _get_trees() -> Array[Harvestable]:
 	var list: Array[Harvestable] = []
 	for node in get_tree().get_nodes_in_group("trees"):
-		if node is Harvestable and is_instance_valid(node) and not node._is_breaking:
+		if node is Harvestable and is_instance_valid(node) and not node._is_breaking and not node.is_in_group("beach_palms"):
 			list.append(node)
 	return list
 
@@ -195,7 +195,7 @@ func _cull_distant_critters() -> void:
 	var half := _get_camera_half_size()
 	var limit := maxf(half.x, half.y) + 240.0
 	for node in get_tree().get_nodes_in_group("critters"):
-		if node is Node2D and is_instance_valid(node):
+		if node is Node2D and is_instance_valid(node) and not node.is_in_group("beach_fauna"):
 			if (node as Node2D).global_position.distance_to(center) > limit:
 				node.queue_free()
 
@@ -214,6 +214,8 @@ func _pick_spawn_near_landmarks(groups: Array[String], min_player_dist: float, o
 				continue
 			if n is Harvestable and n._is_breaking:
 				continue
+			if n.is_in_group("beach_palms") or n.is_in_group("beach_rocks") or n.is_in_group("beach_grass"):
+				continue
 			var n2 := n as Node2D
 			if n2.global_position.distance_to(center) <= max_dist and n2.global_position.distance_to(player_pos) >= min_player_dist * 0.7:
 				landmarks.append(n2)
@@ -227,7 +229,7 @@ func _pick_spawn_near_landmarks(groups: Array[String], min_player_dist: float, o
 		else:
 			candidate = center + Vector2(randf_range(-half.x, half.x), randf_range(-half.y, half.y))
 		candidate.x = clampf(candidate.x, -440.0, 440.0)
-		candidate.y = clampf(candidate.y, -440.0, 440.0)
+		candidate.y = clampf(candidate.y, -440.0, 320.0)
 		if candidate.distance_to(player_pos) >= min_player_dist:
 			return candidate
 	return Vector2.INF
@@ -251,7 +253,7 @@ func _try_spawn_worm() -> void:
 	for _attempt in range(12):
 		var pos := center + Vector2(randf_range(-half.x * 0.9, half.x * 0.9), randf_range(-half.y * 0.9, half.y * 0.9))
 		pos.x = clampf(pos.x, -430.0, 430.0)
-		pos.y = clampf(pos.y, -430.0, 430.0)
+		pos.y = clampf(pos.y, -430.0, 320.0)
 		if pos.distance_to(player_pos) >= 65.0 and _is_clear_soil(pos):
 			var worm := CritterWorm.new()
 			worm.setup(pos)

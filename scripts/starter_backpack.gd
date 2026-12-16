@@ -5,6 +5,7 @@ extends Node2D
 signal collected(backpack_id: String, granted_items: Array[String])
 
 const BACKPACK_TEX := preload("res://assets/sprites/starter_backpack.png")
+const WorldKeyPromptScript := preload("res://scripts/world_key_prompt.gd")
 
 @export var backpack_id: String = "watcher_backpack"
 @export var item_ids: Array[String] = ["stone_sword", "stone_pickaxe", "stone_axe"]
@@ -15,7 +16,7 @@ var _companion_letter: Node2D = null
 var _sprite: Sprite2D
 var _shadow: Sprite2D
 var _glint_dot: Sprite2D
-var _prompt_label: Label
+var _prompt_label: WorldKeyPrompt
 var _player_near: bool = false
 var _pulse_time: float = 0.0
 
@@ -67,18 +68,8 @@ func _build_visuals() -> void:
 	_glint_dot.z_index = 2
 	add_child(_glint_dot)
 
-	_prompt_label = Label.new()
-	_prompt_label.text = "[R / Clique] Pegar Mochila"
-	_prompt_label.position = Vector2(-50.0, -24.0)
-	_prompt_label.custom_minimum_size = Vector2(100.0, 12.0)
-	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_prompt_label.add_theme_font_size_override("font_size", 7)
-	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72, 1.0))
-	_prompt_label.add_theme_color_override("font_outline_color", Color(0.16, 0.10, 0.14, 0.98))
-	_prompt_label.add_theme_constant_override("outline_size", 2)
-	_prompt_label.visible = false
-	_prompt_label.z_index = 25
+	_prompt_label = WorldKeyPromptScript.new()
+	_prompt_label.set_anchor_pos(Vector2(0.0, -18.0))
 	add_child(_prompt_label)
 
 
@@ -117,8 +108,6 @@ func _process(delta: float) -> void:
 			mouse_hovering = get_global_mouse_position().distance_to(_sprite.global_position) <= 14.0
 		var show_prompt := _player_near and (not _is_companion_letter_taking_interact() or mouse_hovering)
 		_prompt_label.visible = show_prompt
-		if show_prompt:
-			_prompt_label.position.y = -24.0 + sin(_pulse_time * 4.5) * 1.2
 
 	if _glint_dot:
 		_glint_dot.visible = not is_collected

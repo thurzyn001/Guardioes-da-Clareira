@@ -7,11 +7,11 @@ const CELL_SIZE: float = 16.0
 const MIN_PLAYER_DIST: float = 16.0
 const MAX_PLACE_DIST: float = 72.0
 
-# Safe interior bounds keeping comfortable clearance from all 4 map borders & north mossy wall/lanterns
+# Safe interior bounds keeping comfortable clearance from all 4 map borders, north wall, & south beach/pier
 const SAFE_MIN_X: float = -444.0
 const SAFE_MAX_X: float = 444.0
 const SAFE_MIN_Y: float = -418.0
-const SAFE_MAX_Y: float = 444.0
+const SAFE_MAX_Y: float = 352.0
 
 # Northern gate entrance & dirt path keep-out corridor
 const GATE_FORBID_HALF_X: float = 46.0
@@ -24,6 +24,7 @@ const GROUP_CLEARANCES := {
 	"world_chests": 15.0,
 	"lore_signs": 26.0,
 	"starter_backpacks": 24.0,
+	"beach_palms": 24.0,
 }
 
 var _player: Node2D

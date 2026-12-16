@@ -118,7 +118,14 @@ func is_cursor_ui_open() -> bool:
 	var reader_open := _letter_reader != null and _letter_reader.is_open()
 	var intro_active := _intro_sequence != null and _intro_sequence.is_active()
 	var chest_open := _chest_modal != null and _chest_modal.is_open()
-	return Inventory.is_inventory_open or get_tree().paused or reader_open or intro_active or chest_open or (_dev_music_panel != null and _dev_music_panel.visible)
+	var boat_open := false
+	var tree := get_tree()
+	if tree:
+		for bmodal in tree.get_nodes_in_group("broken_boat_modal"):
+			if bmodal and bmodal.has_method("is_open") and bool(bmodal.call("is_open")):
+				boat_open = true
+				break
+	return Inventory.is_inventory_open or get_tree().paused or reader_open or intro_active or chest_open or boat_open or (_dev_music_panel != null and _dev_music_panel.visible)
 
 
 func get_active_tab() -> String:

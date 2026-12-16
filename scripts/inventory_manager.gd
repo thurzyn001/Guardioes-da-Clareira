@@ -6,6 +6,7 @@ signal selected_slot_changed(slot_index: int)
 signal inventory_toggled(is_open: bool)
 signal important_items_changed
 signal equipment_changed
+signal item_dropped(item_id: String, amount: int)
 
 const HOTBAR_SIZE := 6
 const TOTAL_SLOTS := 18
@@ -140,8 +141,152 @@ func equip_backpack_from_inventory() -> Dictionary:
 	for i in range(active_limit):
 		if String(slots[i].get("item_id", "")) == "watcher_backpack":
 			if equip_backpack("watcher_backpack", i):
-				return {"ok": true, "reason": "Mochila equipada! Inventário expandido para 3 fileiras."}
+				return {"ok": true, "reason": ""}
 	return {"ok": false, "reason": "Nenhuma mochila encontrada no inventário."}
+
+
+func can_item_fit_equipment_slot(item_id: String, eq_slot: String) -> bool:
+	var data := get_item_data(item_id)
+	if data == null or not EQUIPMENT_SLOTS.has(eq_slot):
+		return false
+	if eq_slot == "off_hand":
+		return true
+	if eq_slot == "ring_1" or eq_slot == "ring_2":
+		return data.equip_slot == "ring" or data.equip_slot == eq_slot
+	return data.equip_slot == eq_slot
+
+
+func equip_from_inventory_slot(from_index: int, eq_slot: String) -> Dictionary:
+	if from_index < 0 or from_index >= get_active_slot_count():
+		return {"ok": false, "reason": "Slot inválido."}
+	var src := slots[from_index]
+	if src.is_empty():
+		return {"ok": false, "reason": "Slot vazio."}
+	var item_id := String(src.get("item_id", ""))
+	if not can_item_fit_equipment_slot(item_id, eq_slot):
+		return {"ok": false, "reason": "Esse item não cabe nesse slot."}
+
+	var prev_eq := get_equipment_item_id(eq_slot)
+	var src_count := int(src.get("count", 1))
+	if not prev_eq.is_empty():
+		if src_count == 1:
+			slots[from_index] = {"item_id": prev_eq, "count": 1}
+		else:
+			if not has_space_for(prev_eq, 1):
+				return {"ok": false, "reason": "Sem espaço para trocar o item equipado."}
+			slots[from_index]["count"] = src_count - 1
+			add_item(prev_eq, 1)
+	else:
+		if src_count <= 1:
+			slots[from_index] = {}
+		else:
+			slots[from_index]["count"] = src_count - 1
+
+	equipment[eq_slot] = item_id
+	equipment_changed.emit()
+	inventory_changed.emit()
+	if from_index == selected_hotbar_index:
+		selected_slot_changed.emit(selected_hotbar_index)
+	return {"ok": true, "reason": ""}
+
+
+func unequip_to_inventory_slot(eq_slot: String, to_index: int = -1) -> Dictionary:
+	if not EQUIPMENT_SLOTS.has(eq_slot):
+		return {"ok": false, "reason": "Slot inválido."}
+	var eq_item_id := get_equipment_item_id(eq_slot)
+	if eq_item_id.is_empty():
+		return {"ok": false, "reason": "Slot vazio."}
+
+	if eq_slot == "backpack":
+		var check := can_unequip_backpack()
+		if not bool(check.get("ok", false)):
+			return check
+		var target_idx := -1
+		if to_index >= 0 and to_index < HOTBAR_SIZE and slots[to_index].is_empty():
+			target_idx = to_index
+		else:
+			for i in range(HOTBAR_SIZE):
+				if slots[i].is_empty():
+					target_idx = i
+					break
+		if target_idx == -1:
+			return {"ok": false, "reason": "Libere um espaço na 1ª fileira para guardar a mochila!"}
+		equipment["backpack"] = ""
+		slots[target_idx] = {"item_id": eq_item_id, "count": 1}
+		equipment_changed.emit()
+		inventory_changed.emit()
+		selected_slot_changed.emit(selected_hotbar_index)
+		return {"ok": true, "reason": ""}
+
+	var active_limit := get_active_slot_count()
+	if to_index >= 0 and to_index < active_limit:
+		var dst := slots[to_index]
+		if dst.is_empty():
+			equipment[eq_slot] = ""
+			slots[to_index] = {"item_id": eq_item_id, "count": 1}
+			equipment_changed.emit()
+			inventory_changed.emit()
+			if to_index == selected_hotbar_index:
+				selected_slot_changed.emit(selected_hotbar_index)
+			return {"ok": true, "reason": ""}
+		var dst_id := String(dst.get("item_id", ""))
+		if dst_id == eq_item_id:
+			var data := get_item_data(eq_item_id)
+			if data and int(dst.get("count", 1)) < data.max_stack:
+				equipment[eq_slot] = ""
+				dst["count"] = int(dst.get("count", 1)) + 1
+				equipment_changed.emit()
+				inventory_changed.emit()
+				return {"ok": true, "reason": ""}
+		if can_item_fit_equipment_slot(dst_id, eq_slot) and int(dst.get("count", 1)) == 1:
+			equipment[eq_slot] = dst_id
+			slots[to_index] = {"item_id": eq_item_id, "count": 1}
+			equipment_changed.emit()
+			inventory_changed.emit()
+			if to_index == selected_hotbar_index:
+				selected_slot_changed.emit(selected_hotbar_index)
+			return {"ok": true, "reason": ""}
+
+	if not has_space_for(eq_item_id, 1):
+		return {"ok": false, "reason": "Inventário cheio!"}
+	equipment[eq_slot] = ""
+	add_item(eq_item_id, 1)
+	equipment_changed.emit()
+	return {"ok": true, "reason": ""}
+
+
+func remove_from_slot(slot_index: int, amount: int = 1) -> bool:
+	if amount <= 0 or slot_index < 0 or slot_index >= get_active_slot_count():
+		return false
+	var slot := slots[slot_index]
+	if slot.is_empty():
+		return false
+	var cur := int(slot.get("count", 0))
+	if cur < amount:
+		return false
+	if cur - amount <= 0:
+		slots[slot_index] = {}
+	else:
+		slots[slot_index]["count"] = cur - amount
+	inventory_changed.emit()
+	if slot_index == selected_hotbar_index:
+		selected_slot_changed.emit(selected_hotbar_index)
+	return true
+
+
+func drop_from_slot(slot_index: int, amount: int) -> Dictionary:
+	if slot_index < 0 or slot_index >= get_active_slot_count():
+		return {"ok": false, "item_id": "", "amount": 0}
+	var slot := slots[slot_index]
+	if slot.is_empty():
+		return {"ok": false, "item_id": "", "amount": 0}
+	var item_id := String(slot.get("item_id", ""))
+	var cur := int(slot.get("count", 0))
+	var qty := clampi(amount, 1, cur)
+	if not remove_from_slot(slot_index, qty):
+		return {"ok": false, "item_id": "", "amount": 0}
+	item_dropped.emit(item_id, qty)
+	return {"ok": true, "item_id": item_id, "amount": qty}
 
 
 func has_starter_tools() -> bool:
@@ -174,9 +319,9 @@ func _register_default_items() -> void:
 	_register("grass", "Grama", "Fibras de grama colhidas no chão com a espada.", "res://assets/sprites/items/grass.png", false, "", 0, "", 0, 99)
 	_register("sap", "Seiva", "Seiva dourada colhida de árvores da clareira.", "res://assets/sprites/items/sap.png", false, "", 0, "", 0, 99)
 	_register("stick", "Graveto", "Obtido de árvores ou refinado a partir de madeira.", "res://assets/sprites/items/stick.png", false, "", 0, "", 0, 99)
-	_register("chest", "Baú", "Baú de madeira construído com 8 madeiras.", "res://assets/sprites/items/chest.png", false, "", 0, "", 0, 16)
+	_register("chest", "Baú", "Baú de madeira construído com 8 madeiras.", "res://assets/sprites/items/chest.png", false, "", 0, "", 0, 16, "", "chest")
 	_register("simple_torch", "Tocha Simples", "Fonte de luz feita com grama, seiva e gravetos (WIP).", "res://assets/sprites/items/simple_torch.png", false, "", 0, "", 0, 1)
-	_register("watcher_backpack", "Mochila do Vigia", "Expande o inventário de 1 para 3 fileiras (18 slots).", "res://assets/sprites/starter_backpack.png", false, "", 0, "", 0, 1)
+	_register("watcher_backpack", "Mochila do Vigia", "Expande o inventário para 3 fileiras.", "res://assets/sprites/starter_backpack.png", false, "", 0, "", 0, 1, "backpack")
 	_register("lore_letter", "Carta Deixada", "Registro poético deixado pelos vigias da clareira.", "res://assets/sprites/lore_letter.png", false, "", 0, "", 0, 1)
 
 
@@ -190,7 +335,9 @@ func _register(
 	base_damage: int,
 	bonus_target: String,
 	bonus_damage: int,
-	max_stack: int
+	max_stack: int,
+	equip_slot: String = "",
+	placeable_kind: String = ""
 ) -> void:
 	var item := ItemData.new()
 	item.id = id
@@ -203,6 +350,8 @@ func _register(
 	item.bonus_target = bonus_target
 	item.bonus_damage = bonus_damage
 	item.max_stack = max_stack
+	item.equip_slot = equip_slot
+	item.placeable_kind = placeable_kind
 	_registry[id] = item
 
 

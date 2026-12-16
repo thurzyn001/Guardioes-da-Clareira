@@ -12,3 +12,5 @@ extends Resource
 @export var bonus_target: String = ""
 @export var bonus_damage: int = 2
 @export var max_stack: int = 99
+@export var equip_slot: String = ""
+@export var placeable_kind: String = ""

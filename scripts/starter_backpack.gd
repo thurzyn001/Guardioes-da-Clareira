@@ -110,7 +110,7 @@ func _process(delta: float) -> void:
 		_prompt_label.visible = false
 	else:
 		var dist := player.global_position.distance_to(global_position)
-		var reading_letter: bool = player.get("is_reading_sign") == true or player.get("is_in_cutscene") == true
+		var reading_letter: bool = player.get("is_reading_sign") == true or player.get("is_in_cutscene") == true or player.get("is_using_chest") == true
 		_player_near = dist <= 38.0 and not Inventory.is_inventory_open and not get_tree().paused and not reading_letter
 		var mouse_hovering := false
 		if _player_near and _sprite:
@@ -130,7 +130,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	var player := get_tree().get_first_node_in_group("player")
-	if player and (player.get("is_reading_sign") == true or player.get("is_in_cutscene") == true):
+	if player and (player.get("is_reading_sign") == true or player.get("is_in_cutscene") == true or player.get("is_using_chest") == true):
 		return
 
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:

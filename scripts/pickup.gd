@@ -3,6 +3,7 @@ extends Area2D
 
 var item_id: String = "wood"
 var amount: int = 1
+var pickup_delay: float = 0.28
 
 @onready var sprite: Sprite2D = $Sprite2D
 
@@ -15,9 +16,10 @@ var _full_warn_cooldown: float = 0.0
 var _target_player: Node2D = null
 
 
-func setup(p_item_id: String, p_amount: int, launch_dir: Vector2) -> void:
+func setup(p_item_id: String, p_amount: int, launch_dir: Vector2, p_pickup_delay: float = 0.28) -> void:
 	item_id = p_item_id
 	amount = p_amount
+	pickup_delay = maxf(0.15, p_pickup_delay)
 	_velocity = launch_dir * randf_range(26.0, 48.0)
 	_z_velocity = randf_range(55.0, 80.0)
 
@@ -51,7 +53,7 @@ func _physics_process(delta: float) -> void:
 	_velocity = _velocity.move_toward(Vector2.ZERO, 140.0 * delta)
 
 	# Gentle magnet toward player after short spawn grace period
-	if _age >= 0.28:
+	if _age >= pickup_delay:
 		if _target_player == null or not is_instance_valid(_target_player):
 			_target_player = get_tree().get_first_node_in_group("player") as Node2D
 		if _target_player:

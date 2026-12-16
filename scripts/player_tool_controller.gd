@@ -4,6 +4,8 @@ extends RefCounted
 
 const BASE_TOOL_Y: float = -2.0
 const CROUCH_TOOL_Y_OFFSET: float = 3.0
+const TOOL_SPRITE_SCALE := Vector2(0.72, 0.72)
+const HELD_ITEM_SPRITE_SCALE := Vector2(0.60, 0.60)
 
 var _owner: Node
 var _tool_pivot: Node2D
@@ -14,6 +16,7 @@ var hand_right: bool = true
 var hand_blend: float = 1.0 # +1.0 = right hand, -1.0 = left hand
 var equip_tuck: float = 0.0
 var current_tool_id: String = ""
+var current_is_tool: bool = false
 var tool_toss_offset: float = 0.0
 var tool_toss_spin: float = 0.0
 
@@ -113,7 +116,12 @@ func update_rest_pose(delta: float, ctx: Dictionary) -> void:
 		_tool_pivot.position.y = lerpf(_tool_pivot.position.y, target_y, smooth)
 	_tool_pivot.scale = Vector2.ONE
 
-	_tool_sprite.offset = Vector2(hand_blend * 4.5, -4.5)
+	if current_is_tool:
+		_tool_sprite.offset = Vector2(hand_blend * 4.5, -4.5)
+		_tool_sprite.scale = TOOL_SPRITE_SCALE
+	else:
+		_tool_sprite.offset = Vector2(hand_blend * 3.4, -3.2)
+		_tool_sprite.scale = HELD_ITEM_SPRITE_SCALE
 	_tool_sprite.flip_h = hand_blend < 0.0
 
 	if is_playing_tool:
@@ -188,11 +196,13 @@ func play_tool_swing(aim_dir: Vector2, z_height: float) -> void:
 
 
 func refresh_equipped_tool(item: ItemData, instant: bool) -> void:
-	var next_id := item.id if (item and item.is_tool and item.icon) else ""
+	var next_id := item.id if (item and item.icon) else ""
+	var next_is_tool := item != null and item.is_tool
 	if not instant and next_id == current_tool_id:
 		return
 	var had_tool := current_tool_id != ""
 	current_tool_id = next_id
+	current_is_tool = next_is_tool
 
 	if _equip_tween:
 		_equip_tween.kill()
@@ -201,6 +211,7 @@ func refresh_equipped_tool(item: ItemData, instant: bool) -> void:
 		equip_tuck = 0.0
 		if next_id != "":
 			_tool_sprite.texture = item.icon
+			_tool_sprite.scale = TOOL_SPRITE_SCALE if next_is_tool else HELD_ITEM_SPRITE_SCALE
 			_tool_sprite.visible = true
 		else:
 			_tool_sprite.visible = false
@@ -221,6 +232,7 @@ func refresh_equipped_tool(item: ItemData, instant: bool) -> void:
 			equip_tuck = 1.0
 		_equip_tween.tween_callback(func() -> void:
 			_tool_sprite.texture = item.icon
+			_tool_sprite.scale = TOOL_SPRITE_SCALE if next_is_tool else HELD_ITEM_SPRITE_SCALE
 			_tool_sprite.visible = true
 		)
 		_equip_tween.tween_property(self, "equip_tuck", 0.0, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

@@ -10,6 +10,8 @@ const MovementComp := preload("res://scripts/player_movement.gd")
 const ToolCtrlComp := preload("res://scripts/player_tool_controller.gd")
 const AnimatorComp := preload("res://scripts/player_animator.gd")
 const CameraFXComp := preload("res://scripts/player_camera_fx.gd")
+const BackpackRummageComp := preload("res://scripts/player_backpack_rummage.gd")
+const WorldChestScript := preload("res://scripts/world_chest.gd")
 
 const SpecialState := AnimatorComp.SpecialState
 const FidgetState := AnimatorComp.FidgetState
@@ -53,6 +55,7 @@ const FidgetState := AnimatorComp.FidgetState
 
 var is_reading_sign: bool = false
 var is_in_cutscene: bool = false
+var is_using_chest: bool = false
 var _is_acting: bool = false
 var _is_crouching: bool = false
 var _is_running: bool = false
@@ -65,6 +68,7 @@ var _movement := MovementComp.new()
 var _tools := ToolCtrlComp.new()
 var _anim := AnimatorComp.new()
 var _fx := CameraFXComp.new()
+var _rummage := BackpackRummageComp.new()
 
 
 func _ready() -> void:
@@ -72,8 +76,9 @@ func _ready() -> void:
 	motion_mode = MOTION_MODE_FLOATING
 
 	_stamina_ctrl.setup(max_stamina)
-	hitbox.collision_mask |= 64
+	hitbox.collision_mask |= 16 | 64
 	_tools.setup(self, tool_pivot, tool_sprite, hitbox)
+	_rummage.setup(self, anim_sprite, tool_pivot)
 	_fx.setup({
 		"camera": camera,
 		"shadow_sprite": shadow_sprite,
@@ -107,7 +112,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Inventory.is_inventory_open or is_reading_sign or is_in_cutscene or get_tree().paused:
+	if Inventory.is_inventory_open or is_reading_sign or is_in_cutscene or is_using_chest or get_tree().paused:
 		return
 	if event is InputEventMouseButton and event.pressed and event.ctrl_pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -144,7 +149,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			stamina_bar.trigger_exhausted_flash()
 			return
 		set_sitting(false)
+		var equipped := Inventory.get_equipped_item()
+		if equipped != null and equipped.placeable_kind == "chest":
+			var target_pos := get_global_mouse_position() if event is InputEventMouseButton else (global_position + Vector2(0.0, 22.0))
+			if try_place_equipped_chest(target_pos) != null:
+				get_viewport().set_input_as_handled()
+				return
 		_start_action()
+
+
+func try_place_equipped_chest(target_pos: Vector2) -> Node2D:
+	var equipped := Inventory.get_equipped_item()
+	if equipped == null or equipped.placeable_kind != "chest":
+		return null
+	var world_objs := get_parent().get_node_or_null("WorldObjects") as Node2D
+	if world_objs == null:
+		world_objs = get_parent() as Node2D
+	var placed: Node2D = WorldChestScript.try_place_at(world_objs, self, target_pos)
+	if placed != null:
+		Inventory.remove_from_slot(Inventory.selected_hotbar_index, 1)
+	return placed
 
 
 func toggle_sit() -> void:
@@ -204,7 +228,7 @@ func _physics_process(delta: float) -> void:
 		if _anim.action_timer <= 0.0:
 			_is_acting = false
 
-	if Inventory.is_inventory_open or is_reading_sign or is_in_cutscene:
+	if Inventory.is_inventory_open or is_reading_sign or is_in_cutscene or is_using_chest:
 		collision_mask = _movement.get_collision_mask()
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
 		move_and_slide()
@@ -219,11 +243,22 @@ func _physics_process(delta: float) -> void:
 		if not is_in_cutscene:
 			_fx.set_particles(false, false, false)
 		_cancel_fidget()
-		if not is_in_cutscene and not _is_acting and not _movement.is_airborne():
+		var rummaging := (
+			Inventory.is_inventory_open
+			and Inventory.has_backpack_equipped()
+			and not is_in_cutscene
+			and not is_reading_sign
+			and not is_using_chest
+			and not _movement.is_airborne()
+		)
+		_rummage.update(delta, rummaging, _anim.get_dir_name(), anim_sprite.flip_h)
+		if not rummaging and not is_in_cutscene and not _is_acting and not _movement.is_airborne():
 			_anim.play_state_anim(anim_sprite, "idle")
 		_update_rest_tool_pose(delta, false)
 		_update_floating_widgets()
 		return
+
+	_rummage.update(delta, false, _anim.get_dir_name(), anim_sprite.flip_h)
 
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var wants_move := input_dir != Vector2.ZERO
@@ -556,7 +591,7 @@ func _apply_hit_on_impact() -> void:
 	var equipped := Inventory.get_equipped_item()
 	var hit_any := false
 	for body in hitbox.get_overlapping_bodies():
-		if body is Harvestable:
+		if body is Harvestable or body is WorldChest:
 			body.take_hit(equipped, global_position)
 			hit_any = true
 	if equipped != null and equipped.is_tool and equipped.tool_kind == "sword":

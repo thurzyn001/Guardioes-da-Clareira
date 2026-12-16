@@ -42,6 +42,7 @@ func set_filter_mode(mode: String, objective_hud: ObjectiveHud = null) -> void:
 		_filter_mode = mode
 	_apply_filter_styles()
 	if objective_hud != null:
+		objective_hud.refresh()
 		refresh_from(objective_hud)
 
 

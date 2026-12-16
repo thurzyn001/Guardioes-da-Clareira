@@ -10,8 +10,6 @@ signal layout_changed
 
 var _on_rich_drop: Callable = Callable()
 var _slot_buttons: Dictionary = {}
-var _main_hand_icon: TextureRect
-var _main_hand_slot: PanelContainer
 var _status_panel: PanelContainer
 var _status_lbl: Label
 var _last_status_text: String = ""
@@ -116,16 +114,12 @@ func _build_ui() -> void:
 	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	portrait_box.add_child(portrait)
 
-	var hands_row := HBoxContainer.new()
-	hands_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	hands_row.add_theme_constant_override("separation", 4)
-	center_col.add_child(hands_row)
-	hands_row.add_child(_make_main_hand_slot())
-	hands_row.add_child(_make_labeled_eq_slot("off_hand", "Esq."))
-
-	var bp_center := CenterContainer.new()
-	center_col.add_child(bp_center)
-	bp_center.add_child(_make_labeled_eq_slot("backpack", "Mochila", true))
+	var center_slots_row := HBoxContainer.new()
+	center_slots_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	center_slots_row.add_theme_constant_override("separation", 4)
+	center_col.add_child(center_slots_row)
+	center_slots_row.add_child(_make_labeled_eq_slot("off_hand", "Mão Esq."))
+	center_slots_row.add_child(_make_labeled_eq_slot("backpack", "Mochila", true))
 
 	# Right column: Face & Acessórios
 	var acc_col := VBoxContainer.new()
@@ -154,36 +148,6 @@ func _build_ui() -> void:
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_lbl.add_theme_font_size_override("font_size", 6)
 	_status_panel.add_child(_status_lbl)
-
-
-func _make_main_hand_slot() -> VBoxContainer:
-	var wrap := VBoxContainer.new()
-	wrap.alignment = BoxContainer.ALIGNMENT_CENTER
-	wrap.add_theme_constant_override("separation", 1)
-
-	var lbl := Label.new()
-	lbl.text = "Dir."
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 6)
-	lbl.add_theme_color_override("font_color", Color(0.86, 0.80, 0.72, 0.92))
-	wrap.add_child(lbl)
-
-	_main_hand_slot = PanelContainer.new()
-	_main_hand_slot.custom_minimum_size = EQ_SLOT_SIZE
-	_main_hand_slot.add_theme_stylebox_override("panel", _style_normal)
-	_main_hand_slot.tooltip_text = "Mão Principal"
-	wrap.add_child(_main_hand_slot)
-
-	var center := CenterContainer.new()
-	_main_hand_slot.add_child(center)
-
-	_main_hand_icon = TextureRect.new()
-	_main_hand_icon.custom_minimum_size = Vector2(16, 16)
-	_main_hand_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_main_hand_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_main_hand_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	center.add_child(_main_hand_icon)
-	return wrap
 
 
 func _make_labeled_eq_slot(slot_key: String, short_label: String, is_backpack: bool = false) -> VBoxContainer:
@@ -225,6 +189,18 @@ func _make_labeled_eq_slot(slot_key: String, short_label: String, is_backpack: b
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(icon)
 
+	var count_lbl := Label.new()
+	count_lbl.name = "Count"
+	count_lbl.position = Vector2(1, 12)
+	count_lbl.size = Vector2(22, 10)
+	count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	count_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	count_lbl.add_theme_font_size_override("font_size", 6)
+	count_lbl.add_theme_color_override("font_color", Color.WHITE)
+	count_lbl.add_theme_color_override("font_outline_color", Color(0.15, 0.1, 0.12, 1.0))
+	count_lbl.add_theme_constant_override("outline_size", 1)
+	btn.add_child(count_lbl)
+
 	wrap.add_child(btn)
 	_slot_buttons[slot_key] = btn
 	return wrap
@@ -264,15 +240,14 @@ func toggle_backpack() -> Dictionary:
 
 
 func refresh() -> void:
-	if _main_hand_icon:
-		var main_item := Inventory.get_equipped_item()
-		_main_hand_icon.texture = main_item.icon if main_item else null
-		if _main_hand_slot:
-			_main_hand_slot.tooltip_text = main_item.display_name if main_item else "Mão Principal"
-
 	for slot_key in _slot_buttons.keys():
+		var key_str := String(slot_key)
 		var btn := _slot_buttons[slot_key] as InventorySlotButton
 		var icon := btn.get_node("Icon") as TextureRect
-		var data := Inventory.get_equipment_item_data(String(slot_key))
+		var count_lbl := btn.get_node_or_null("Count") as Label
+		var data := Inventory.get_equipment_item_data(key_str)
+		var cnt := Inventory.get_equipment_item_count(key_str)
 		icon.texture = data.icon if data else null
-		btn.tooltip_text = data.display_name if data else String(slot_key)
+		if count_lbl:
+			count_lbl.text = str(cnt) if cnt > 1 else ""
+		btn.tooltip_text = data.display_name if data else ("Mão Esquerda" if key_str == "off_hand" else key_str)

@@ -162,7 +162,7 @@ func _build_sign_node() -> void:
 	add_child(_glint_dot)
 
 	_prompt_label = Label.new()
-	_prompt_label.text = "[F / Clique] Ler Carta"
+	_prompt_label.text = "[R / Clique] Ler Carta"
 	_prompt_label.position = Vector2(-42.0, _visual_offset.y - 19.0)
 	_prompt_label.custom_minimum_size = Vector2(84.0, 12.0)
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

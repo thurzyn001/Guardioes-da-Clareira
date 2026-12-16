@@ -7,6 +7,7 @@ signal inventory_toggled(is_open: bool)
 signal important_items_changed
 signal equipment_changed
 signal item_dropped(item_id: String, amount: int)
+signal inventory_reset
 
 const HOTBAR_SIZE := 6
 const TOTAL_SLOTS := 18
@@ -28,6 +29,7 @@ var _registry: Dictionary = {}
 var slots: Array[Dictionary] = []
 var important_items: Array[Dictionary] = []
 var equipment: Dictionary = {}
+var equipment_counts: Dictionary = {}
 var selected_hotbar_index: int = 0
 var is_inventory_open: bool = false
 
@@ -45,9 +47,12 @@ func reset_to_default() -> void:
 		slots[i] = {}
 	important_items.clear()
 	equipment.clear()
+	equipment_counts.clear()
 	for eq_slot in EQUIPMENT_SLOTS:
 		equipment[eq_slot] = ""
+		equipment_counts[eq_slot] = 0
 
+	inventory_reset.emit()
 	inventory_changed.emit()
 	selected_slot_changed.emit(selected_hotbar_index)
 	inventory_toggled.emit(false)
@@ -67,11 +72,26 @@ func get_equipment_item_id(slot_key: String) -> String:
 	return String(equipment.get(slot_key, ""))
 
 
+func get_equipment_item_count(slot_key: String) -> int:
+	if get_equipment_item_id(slot_key).is_empty():
+		return 0
+	return maxi(1, int(equipment_counts.get(slot_key, 1)))
+
+
 func get_equipment_item_data(slot_key: String) -> ItemData:
 	var item_id := get_equipment_item_id(slot_key)
 	if item_id.is_empty():
 		return null
 	return get_item_data(item_id)
+
+
+func _set_equipment_entry(slot_key: String, item_id: String, count: int = 1) -> void:
+	if item_id.is_empty() or count <= 0:
+		equipment[slot_key] = ""
+		equipment_counts[slot_key] = 0
+	else:
+		equipment[slot_key] = item_id
+		equipment_counts[slot_key] = count
 
 
 func has_items_in_extra_backpack_slots() -> bool:
@@ -101,7 +121,7 @@ func unequip_backpack() -> Dictionary:
 	if not bool(check.get("ok", false)):
 		return check
 	var bp_id := String(equipment.get("backpack", ""))
-	equipment["backpack"] = ""
+	_set_equipment_entry("backpack", "", 0)
 	for i in range(HOTBAR_SIZE):
 		if slots[i].is_empty():
 			slots[i] = {"item_id": bp_id, "count": 1}
@@ -127,7 +147,7 @@ func equip_backpack(item_id: String = "watcher_backpack", from_slot_index: int =
 			slots[from_slot_index] = {}
 		else:
 			slots[from_slot_index]["count"] = cnt - 1
-	equipment["backpack"] = item_id
+	_set_equipment_entry("backpack", item_id, 1)
 	equipment_changed.emit()
 	inventory_changed.emit()
 	selected_slot_changed.emit(selected_hotbar_index)
@@ -156,6 +176,53 @@ func can_item_fit_equipment_slot(item_id: String, eq_slot: String) -> bool:
 	return data.equip_slot == eq_slot
 
 
+func swap_hotbar_slot_with_offhand(slot_index: int = -1) -> bool:
+	var idx := selected_hotbar_index if slot_index < 0 else slot_index
+	if idx < 0 or idx >= get_active_slot_count():
+		return false
+	var hot_slot := slots[idx]
+	var off_id := get_equipment_item_id("off_hand")
+	var off_count := get_equipment_item_count("off_hand")
+	if hot_slot.is_empty() and off_id.is_empty():
+		return false
+
+	if hot_slot.is_empty():
+		slots[idx] = {"item_id": off_id, "count": off_count}
+		_set_equipment_entry("off_hand", "", 0)
+	elif off_id.is_empty():
+		var h_id := String(hot_slot.get("item_id", ""))
+		var h_count := maxi(1, int(hot_slot.get("count", 1)))
+		_set_equipment_entry("off_hand", h_id, h_count)
+		slots[idx] = {}
+	else:
+		var h_id := String(hot_slot.get("item_id", ""))
+		var h_count := maxi(1, int(hot_slot.get("count", 1)))
+		if h_id == off_id:
+			var data := get_item_data(h_id)
+			if data and data.max_stack > 1:
+				var space := data.max_stack - off_count
+				if space > 0:
+					var moved := mini(h_count, space)
+					_set_equipment_entry("off_hand", off_id, off_count + moved)
+					var left := h_count - moved
+					slots[idx] = {} if left <= 0 else {"item_id": h_id, "count": left}
+				else:
+					_set_equipment_entry("off_hand", h_id, h_count)
+					slots[idx] = {"item_id": off_id, "count": off_count}
+			else:
+				_set_equipment_entry("off_hand", h_id, h_count)
+				slots[idx] = {"item_id": off_id, "count": off_count}
+		else:
+			_set_equipment_entry("off_hand", h_id, h_count)
+			slots[idx] = {"item_id": off_id, "count": off_count}
+
+	equipment_changed.emit()
+	inventory_changed.emit()
+	if idx == selected_hotbar_index:
+		selected_slot_changed.emit(selected_hotbar_index)
+	return true
+
+
 func equip_from_inventory_slot(from_index: int, eq_slot: String) -> Dictionary:
 	if from_index < 0 or from_index >= get_active_slot_count():
 		return {"ok": false, "reason": "Slot inválido."}
@@ -166,23 +233,28 @@ func equip_from_inventory_slot(from_index: int, eq_slot: String) -> Dictionary:
 	if not can_item_fit_equipment_slot(item_id, eq_slot):
 		return {"ok": false, "reason": "Esse item não cabe nesse slot."}
 
+	if eq_slot == "off_hand":
+		swap_hotbar_slot_with_offhand(from_index)
+		return {"ok": true, "reason": ""}
+
 	var prev_eq := get_equipment_item_id(eq_slot)
+	var prev_cnt := get_equipment_item_count(eq_slot)
 	var src_count := int(src.get("count", 1))
 	if not prev_eq.is_empty():
 		if src_count == 1:
-			slots[from_index] = {"item_id": prev_eq, "count": 1}
+			slots[from_index] = {"item_id": prev_eq, "count": prev_cnt}
 		else:
-			if not has_space_for(prev_eq, 1):
+			if not has_space_for(prev_eq, prev_cnt):
 				return {"ok": false, "reason": "Sem espaço para trocar o item equipado."}
 			slots[from_index]["count"] = src_count - 1
-			add_item(prev_eq, 1)
+			add_item(prev_eq, prev_cnt)
 	else:
 		if src_count <= 1:
 			slots[from_index] = {}
 		else:
 			slots[from_index]["count"] = src_count - 1
 
-	equipment[eq_slot] = item_id
+	_set_equipment_entry(eq_slot, item_id, 1)
 	equipment_changed.emit()
 	inventory_changed.emit()
 	if from_index == selected_hotbar_index:
@@ -194,6 +266,7 @@ func unequip_to_inventory_slot(eq_slot: String, to_index: int = -1) -> Dictionar
 	if not EQUIPMENT_SLOTS.has(eq_slot):
 		return {"ok": false, "reason": "Slot inválido."}
 	var eq_item_id := get_equipment_item_id(eq_slot)
+	var eq_item_count := get_equipment_item_count(eq_slot)
 	if eq_item_id.is_empty():
 		return {"ok": false, "reason": "Slot vazio."}
 
@@ -211,7 +284,7 @@ func unequip_to_inventory_slot(eq_slot: String, to_index: int = -1) -> Dictionar
 					break
 		if target_idx == -1:
 			return {"ok": false, "reason": "Libere um espaço na 1ª fileira para guardar a mochila!"}
-		equipment["backpack"] = ""
+		_set_equipment_entry("backpack", "", 0)
 		slots[target_idx] = {"item_id": eq_item_id, "count": 1}
 		equipment_changed.emit()
 		inventory_changed.emit()
@@ -222,8 +295,8 @@ func unequip_to_inventory_slot(eq_slot: String, to_index: int = -1) -> Dictionar
 	if to_index >= 0 and to_index < active_limit:
 		var dst := slots[to_index]
 		if dst.is_empty():
-			equipment[eq_slot] = ""
-			slots[to_index] = {"item_id": eq_item_id, "count": 1}
+			_set_equipment_entry(eq_slot, "", 0)
+			slots[to_index] = {"item_id": eq_item_id, "count": eq_item_count}
 			equipment_changed.emit()
 			inventory_changed.emit()
 			if to_index == selected_hotbar_index:
@@ -233,24 +306,30 @@ func unequip_to_inventory_slot(eq_slot: String, to_index: int = -1) -> Dictionar
 		if dst_id == eq_item_id:
 			var data := get_item_data(eq_item_id)
 			if data and int(dst.get("count", 1)) < data.max_stack:
-				equipment[eq_slot] = ""
-				dst["count"] = int(dst.get("count", 1)) + 1
+				var space := data.max_stack - int(dst.get("count", 1))
+				var moved := mini(eq_item_count, space)
+				dst["count"] = int(dst.get("count", 1)) + moved
+				var rem := eq_item_count - moved
+				_set_equipment_entry(eq_slot, eq_item_id if rem > 0 else "", rem)
 				equipment_changed.emit()
 				inventory_changed.emit()
 				return {"ok": true, "reason": ""}
+		if eq_slot == "off_hand":
+			swap_hotbar_slot_with_offhand(to_index)
+			return {"ok": true, "reason": ""}
 		if can_item_fit_equipment_slot(dst_id, eq_slot) and int(dst.get("count", 1)) == 1:
-			equipment[eq_slot] = dst_id
-			slots[to_index] = {"item_id": eq_item_id, "count": 1}
+			_set_equipment_entry(eq_slot, dst_id, 1)
+			slots[to_index] = {"item_id": eq_item_id, "count": eq_item_count}
 			equipment_changed.emit()
 			inventory_changed.emit()
 			if to_index == selected_hotbar_index:
 				selected_slot_changed.emit(selected_hotbar_index)
 			return {"ok": true, "reason": ""}
 
-	if not has_space_for(eq_item_id, 1):
+	if not has_space_for(eq_item_id, eq_item_count):
 		return {"ok": false, "reason": "Inventário cheio!"}
-	equipment[eq_slot] = ""
-	add_item(eq_item_id, 1)
+	_set_equipment_entry(eq_slot, "", 0)
+	add_item(eq_item_id, eq_item_count)
 	equipment_changed.emit()
 	return {"ok": true, "reason": ""}
 
@@ -378,13 +457,17 @@ func has_space_for(item_id: String, min_amount: int = 1) -> bool:
 	return get_available_space_for(item_id) >= maxi(1, min_amount)
 
 
-func get_item_count(item_id: String) -> int:
+func get_item_count(item_id: String, include_equipment: bool = true) -> int:
 	var total := 0
 	var active_limit := get_active_slot_count()
 	for i in range(active_limit):
 		var slot := slots[i]
 		if slot.get("item_id", "") == item_id:
 			total += int(slot.get("count", 0))
+	if include_equipment:
+		for eq_slot in EQUIPMENT_SLOTS:
+			if get_equipment_item_id(eq_slot) == item_id:
+				total += get_equipment_item_count(eq_slot)
 	return total
 
 
@@ -462,6 +545,7 @@ func remove_item(item_id: String, amount: int) -> bool:
 	var remaining := amount
 	var active_limit := get_active_slot_count()
 	var touched_selected := false
+	var touched_equipment := false
 	for i in range(active_limit - 1, -1, -1):
 		if slots[i].get("item_id", "") == item_id:
 			var cur := int(slots[i].get("count", 0))
@@ -475,6 +559,15 @@ func remove_item(item_id: String, amount: int) -> bool:
 			remaining -= take
 			if remaining <= 0:
 				break
+	if remaining > 0 and get_equipment_item_id("off_hand") == item_id:
+		var eq_cur := get_equipment_item_count("off_hand")
+		var take := mini(eq_cur, remaining)
+		var left := eq_cur - take
+		_set_equipment_entry("off_hand", item_id if left > 0 else "", left)
+		remaining -= take
+		touched_equipment = true
+	if touched_equipment:
+		equipment_changed.emit()
 	inventory_changed.emit()
 	if touched_selected:
 		selected_slot_changed.emit(selected_hotbar_index)

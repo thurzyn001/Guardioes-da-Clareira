@@ -68,7 +68,7 @@ func _build_visuals() -> void:
 	add_child(_glint_dot)
 
 	_prompt_label = Label.new()
-	_prompt_label.text = "[F / Clique] Pegar Mochila"
+	_prompt_label.text = "[R / Clique] Pegar Mochila"
 	_prompt_label.position = Vector2(-50.0, -24.0)
 	_prompt_label.custom_minimum_size = Vector2(100.0, 12.0)
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

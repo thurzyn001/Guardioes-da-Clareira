@@ -7,6 +7,7 @@ const BACKPACK_TEX := preload("res://assets/sprites/starter_backpack.png")
 var _owner: Node2D
 var _anim_sprite: AnimatedSprite2D
 var _tool_pivot: Node2D
+var _offhand_pivot: Node2D
 var _prop_root: Node2D
 var _prop_sprite: Sprite2D
 
@@ -15,10 +16,11 @@ var _time: float = 0.0
 var _rustle_timer: float = 0.4
 
 
-func setup(owner_node: Node2D, anim_sprite: AnimatedSprite2D, tool_pivot: Node2D) -> void:
+func setup(owner_node: Node2D, anim_sprite: AnimatedSprite2D, tool_pivot: Node2D, offhand_pivot: Node2D = null) -> void:
 	_owner = owner_node
 	_anim_sprite = anim_sprite
 	_tool_pivot = tool_pivot
+	_offhand_pivot = offhand_pivot
 
 	_prop_root = Node2D.new()
 	_prop_root.name = "BackpackRummageProp"
@@ -52,6 +54,8 @@ func update(delta: float, should_rummage: bool, dir_name: String, facing_left: b
 				_anim_sprite.scale = Vector2.ONE
 			if _tool_pivot:
 				_tool_pivot.visible = true
+			if _offhand_pivot:
+				_offhand_pivot.visible = true
 		return
 
 	if not is_rummaging:
@@ -62,6 +66,8 @@ func update(delta: float, should_rummage: bool, dir_name: String, facing_left: b
 			_prop_root.visible = true
 		if _tool_pivot:
 			_tool_pivot.visible = false
+		if _offhand_pivot:
+			_offhand_pivot.visible = false
 
 	_time += delta
 	_rustle_timer -= delta

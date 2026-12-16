@@ -26,6 +26,7 @@ var _move_source_index: int = -1
 var _selected_drop_slot: int = 0
 var _active_tab: String = "backpack"
 var _selected_important_id: String = ""
+var _refreshing_objectives_tab: bool = false
 
 var _hotbar_box: HBoxContainer
 var _equipped_label: Label
@@ -218,6 +219,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("inventory"):
 		Inventory.toggle_inventory()
 		AudioManager.play_sfx("inv_open", 0.05, -3.0)
+		get_viewport().set_input_as_handled()
+		return
+
+	if event.is_action_pressed("swap_offhand"):
+		var target_idx := _selected_drop_slot if (Inventory.is_inventory_open and _active_tab == "backpack") else Inventory.selected_hotbar_index
+		if Inventory.swap_hotbar_slot_with_offhand(target_idx):
+			AudioManager.play_sfx("inv_move", 0.06, -4.0)
+			if Inventory.is_inventory_open:
+				_update_detail_text(_selected_drop_slot)
 		get_viewport().set_input_as_handled()
 		return
 
@@ -534,7 +544,7 @@ func _build_ui() -> void:
 	add_child(_chest_modal)
 
 	_objective_hud = ObjHud.new()
-	_objective_hud.objectives_changed.connect(_refresh_objectives_tab)
+	_objective_hud.objectives_changed.connect(_on_objectives_hud_changed)
 	root.add_child(_objective_hud)
 
 	_intro_sequence = IntroSeqScript.new()
@@ -604,13 +614,27 @@ func _apply_tab_styles() -> void:
 			btn.add_theme_stylebox_override("pressed", _tab_active_style)
 
 
-func _refresh_objectives_tab() -> void:
+func _on_objectives_hud_changed() -> void:
+	if _refreshing_objectives_tab:
+		return
 	if _objective_hud == null:
 		return
 	if _tab_objectives_btn:
 		_tab_objectives_btn.text = "Objetivos"
 	if _objectives_section:
 		_objectives_section.refresh_from(_objective_hud)
+
+
+func _refresh_objectives_tab() -> void:
+	if _objective_hud == null or _refreshing_objectives_tab:
+		return
+	_refreshing_objectives_tab = true
+	_objective_hud.refresh()
+	if _tab_objectives_btn:
+		_tab_objectives_btn.text = "Objetivos"
+	if _objectives_section:
+		_objectives_section.refresh_from(_objective_hud)
+	_refreshing_objectives_tab = false
 
 
 func _refresh_important_items() -> void:

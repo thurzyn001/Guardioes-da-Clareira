@@ -23,11 +23,16 @@ var _complete_lbl: Label
 
 var _discovered_ids: Array[String] = ["explore_clearing"]
 var _done_map: Dictionary = {}
+var _sticky_done: Dictionary = {}
 var _text_map: Dictionary = {}
 var _complete_timers: Dictionary = {}
 var _hud_dismissed_map: Dictionary = {}
 var _gate_explored: bool = false
 var _poll_timer: float = 0.0
+var _best_grass: int = 0
+var _best_sap: int = 0
+var _best_stick: int = 0
+var _last_inventory_sig: String = ""
 
 var _externally_hidden: bool = false
 var _dismissed: bool = false
@@ -43,6 +48,8 @@ func _ready() -> void:
 
 	Inventory.inventory_changed.connect(refresh)
 	Inventory.important_items_changed.connect(refresh)
+	Inventory.equipment_changed.connect(refresh)
+	Inventory.inventory_reset.connect(_on_inventory_reset)
 	_bind_signs()
 	_bind_signs.call_deferred()
 	refresh()
@@ -53,10 +60,23 @@ func _exit_tree() -> void:
 		Inventory.inventory_changed.disconnect(refresh)
 	if Inventory.important_items_changed.is_connected(refresh):
 		Inventory.important_items_changed.disconnect(refresh)
+	if Inventory.equipment_changed.is_connected(refresh):
+		Inventory.equipment_changed.disconnect(refresh)
+	if Inventory.inventory_reset.is_connected(_on_inventory_reset):
+		Inventory.inventory_reset.disconnect(_on_inventory_reset)
 	for s in _bound_signs:
 		if is_instance_valid(s) and s.sign_read.is_connected(_on_sign_read):
 			s.sign_read.disconnect(_on_sign_read)
 	_bound_signs.clear()
+
+
+func _on_inventory_reset() -> void:
+	_sticky_done.clear()
+	_best_grass = 0
+	_best_sap = 0
+	_best_stick = 0
+	_last_inventory_sig = ""
+	refresh()
 
 
 func _process(delta: float) -> void:
@@ -336,8 +356,44 @@ func poll_discoveries() -> void:
 			changed = _unlock_objective("explore_gate", true) or changed
 			changed = true
 
+	# Also catch any inventory/chest/equipment item progress changes even if a signal was bypassed
+	var cur_sig := _compute_inventory_signature()
+	if cur_sig != _last_inventory_sig:
+		changed = true
+
 	if changed:
 		refresh()
+
+
+func _count_owned_item(item_id: String) -> int:
+	# Count every slot in Inventory (including off_hand/equipment) plus placed WorldChests
+	var total := 0
+	for i in range(Inventory.slots.size()):
+		var slot := Inventory.slots[i]
+		if slot is Dictionary and String(slot.get("item_id", "")) == item_id:
+			total += int(slot.get("count", 0))
+	for eq_slot in Inventory.EQUIPMENT_SLOTS:
+		if Inventory.get_equipment_item_id(eq_slot) == item_id:
+			total += Inventory.get_equipment_item_count(eq_slot)
+	var tree := get_tree()
+	if tree:
+		for node in tree.get_nodes_in_group("world_chests"):
+			if is_instance_valid(node) and "slots" in node:
+				var chest_slots: Array = node.get("slots")
+				for cslot in chest_slots:
+					if cslot is Dictionary and String(cslot.get("item_id", "")) == item_id:
+						total += int(cslot.get("count", 0))
+	return total
+
+
+func _compute_inventory_signature() -> String:
+	return "%d:%d:%d:%d:%d" % [
+		_count_owned_item("grass"),
+		_count_owned_item("sap"),
+		_count_owned_item("stick"),
+		1 if Inventory.has_starter_tools() else 0,
+		Inventory.get_important_item_count("letter"),
+	]
 
 
 func refresh() -> void:
@@ -366,10 +422,17 @@ func refresh() -> void:
 
 	var total_signs := read_signs + uncollected_world_signs
 	var signs_target := maxi(1, total_signs)
-	var tools_obtained := Inventory.has_starter_tools()
-	var grass_cnt := Inventory.get_item_count("grass")
-	var sap_cnt := Inventory.get_item_count("sap")
-	var stick_cnt := Inventory.get_item_count("stick")
+	var tools_obtained := Inventory.has_starter_tools() or bool(_sticky_done.get("check_backpack", false))
+	var grass_now := _count_owned_item("grass")
+	var sap_now := _count_owned_item("sap")
+	var stick_now := _count_owned_item("stick")
+	_best_grass = maxi(_best_grass, grass_now)
+	_best_sap = maxi(_best_sap, sap_now)
+	_best_stick = maxi(_best_stick, stick_now)
+	var grass_cnt := _best_grass
+	var sap_cnt := _best_sap
+	var stick_cnt := _best_stick
+	_last_inventory_sig = _compute_inventory_signature()
 
 	# Auto-unlock objectives implied by current inventory/letter progress
 	if read_signs >= 1:
@@ -378,16 +441,23 @@ func refresh() -> void:
 		_unlock_objective("explore_gate", true)
 		_gate_explored = true
 	if tools_obtained:
+		_sticky_done["check_backpack"] = true
 		_unlock_objective("check_backpack", true)
 		# Discovering tools unlocks gathering materials for a simple torch whether or not any letter was read
 		_unlock_objective("gather_torch_materials", true)
+	if grass_cnt >= GOAL_GRASS and sap_cnt >= GOAL_SAP and stick_cnt >= GOAL_STICK:
+		_sticky_done["gather_torch_materials"] = true
+	if total_signs > 0 and read_signs >= signs_target:
+		_sticky_done["find_info"] = true
+	if _gate_explored or Inventory.has_important_letter("north_gate"):
+		_sticky_done["explore_gate"] = true
 
 	var next_done := {
 		"explore_clearing": _discovered_ids.size() > 1,
-		"find_info": total_signs > 0 and read_signs >= signs_target,
-		"explore_gate": _gate_explored or Inventory.has_important_letter("north_gate"),
+		"find_info": bool(_sticky_done.get("find_info", false)) or (total_signs > 0 and read_signs >= signs_target),
+		"explore_gate": bool(_sticky_done.get("explore_gate", false)) or _gate_explored or Inventory.has_important_letter("north_gate"),
 		"check_backpack": tools_obtained,
-		"gather_torch_materials": grass_cnt >= GOAL_GRASS and sap_cnt >= GOAL_SAP and stick_cnt >= GOAL_STICK,
+		"gather_torch_materials": bool(_sticky_done.get("gather_torch_materials", false)) or (grass_cnt >= GOAL_GRASS and sap_cnt >= GOAL_SAP and stick_cnt >= GOAL_STICK),
 	}
 
 	_text_map["explore_clearing"] = "Explorar a clareira"

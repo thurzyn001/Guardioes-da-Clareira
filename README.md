@@ -14,7 +14,9 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 - Stamina consumida por ações e corrida
 - Ferramentas iniciais (espada, picareta e machado de pedra) guardadas em uma mochila deixada junto à *Carta do Último Vigia* na clareira (o jogador começa de mãos vazias)
 - Árvores (madeira, seiva e gravetos), pedras e tufos de grama (cortáveis com a espada) coletáveis, com respawn automático
-- Inventário ampliado e semitransparente com hotbar de 6 slots e abas **Mochila** (6 slots sem mochila ou 18 slots com a *Mochila do Vigia* equipada), **Você** (mãos, armaduras, face/acessórios e slot de mochila removível), **Crafting** (Baú, refinamento de Gravetos e Tocha Simples marcada como WIP), **Importantes** e **Objetivos** (com filtros **Ativos**, **Concluídos** e **Todos**)
+- Inventário ampliado e semitransparente com hotbar de 6 slots, painel **Você** lado a lado com os slots da **Mochila** (arrastar e soltar entre equipamentos e inventário, slot de mochila removível reduzindo para 1 fileira, dropar itens com slider de quantidade e animação do personagem agachando e mexendo na mochila), além das abas **Crafting** (Baú, refinamento de Gravetos e Tocha Simples marcada como WIP), **Importantes** e **Objetivos**
+- Baús colocáveis no mundo (`WorldChest`) com interface própria de armazenamento (`ChestModal`) que derrubam o baú e todos os itens guardados ao serem quebrados com o machado
+- Todos os itens exibem sprite na mão do personagem, no chão e em baús/inventário
 - Itens coletáveis no chão e empilhamento de recursos
 - Mundo povoado por pássaros, esquilos, guaxinins, borboletas, joaninhas e minhocas
 - Sequência inicial ao clicar em **Iniciar**: o personagem acorda na relva, levanta e reflete sobre onde está e o que aconteceu

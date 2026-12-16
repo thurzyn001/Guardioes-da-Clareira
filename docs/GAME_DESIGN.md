@@ -100,6 +100,10 @@ Formato planejado com versionamento de schema para evolução segura:
 - **Assets originais (`assets/`):** **CC BY-NC 4.0** (permite compartilhamento com crédito sem uso comercial de terceiros) ou **All Rights Reserved** enquanto a identidade comercial do jogo é definida.
 
 ### Template de Página (itch.io / GitHub Releases)
+- **Padrões de UI e Itens (Specs Obrigatórias):**
+  - **Interface limpa:** evitar excesso de marcadores, contadores entre parênteses ou textos informativos fixos; só incluir quando explicitamente solicitado.
+  - **Dimensionamento adaptativo:** janelas e painéis com abas (como o inventário) devem adaptar o espaço ocupado na tela (largura e altura) ao que a aba ativa realmente precisa, evitando grandes áreas vazias não utilizadas dentro da viewport base (`480×270`).
+  - **Paridade visual de itens:** todo item novo deve obrigatoriamente ter sprite/visual exibido **na mão**, **em baús/inventário** e **no chão**.
 - **Tagline:** *"Corte madeira, ouça os bichinhos da clareira e descubra por que ninguém cruza o muro sem levar uma luz."*
 - **Destaques:**
   - Mundo 2D em pixel art com física suave, movimentação em 8 direções, corrida, agachamento, pulo em pedras e descanso.

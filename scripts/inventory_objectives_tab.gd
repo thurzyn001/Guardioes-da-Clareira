@@ -2,8 +2,14 @@ class_name InventoryObjectivesTab
 extends VBoxContainer
 ## Inventory tab displaying discovered objectives with Ativos / Concluídos / Todos filters.
 
+const EMPTY_SCROLL_HEIGHT := 28.0
+const MIN_SCROLL_HEIGHT := 30.0
+const MAX_SCROLL_HEIGHT := 134.0
+
+signal layout_changed
+
 var _filter_mode: String = "all"
-var _content_width: float = 252.0
+var _content_width: float = 264.0
 var _active_style: StyleBoxFlat
 var _idle_style: StyleBoxFlat
 
@@ -11,6 +17,7 @@ var _filter_active_btn: Button
 var _filter_completed_btn: Button
 var _filter_all_btn: Button
 var _summary_lbl: Label
+var _scroll: ScrollContainer
 var _list_box: VBoxContainer
 var _empty_lbl: Label
 
@@ -57,19 +64,19 @@ func _build_ui() -> void:
 	_summary_lbl.add_theme_color_override("font_color", Color(0.88, 0.80, 0.68, 0.95))
 	add_child(_summary_lbl)
 
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(_content_width, 122)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.custom_minimum_size = Vector2(_content_width, EMPTY_SCROLL_HEIGHT)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	add_child(_scroll)
 
 	_list_box = VBoxContainer.new()
-	_list_box.custom_minimum_size = Vector2(_content_width - 8.0, 0)
+	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list_box.add_theme_constant_override("separation", 3)
-	scroll.add_child(_list_box)
+	_scroll.add_child(_list_box)
 
 	_empty_lbl = Label.new()
-	_empty_lbl.custom_minimum_size = Vector2(_content_width - 12.0, 68)
+	_empty_lbl.custom_minimum_size = Vector2(_content_width - 14.0, 22.0)
 	_empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -142,6 +149,7 @@ func refresh_from(objective_hud: ObjectiveHud) -> void:
 
 	for child in _list_box.get_children():
 		if child != _empty_lbl:
+			_list_box.remove_child(child)
 			child.queue_free()
 
 	var entries := objective_hud.get_objectives(_filter_mode)
@@ -154,10 +162,25 @@ func refresh_from(objective_hud: ObjectiveHud) -> void:
 				_empty_lbl.text = "Nenhum objetivo concluído ainda."
 			_:
 				_empty_lbl.text = "Explore a clareira para descobrir objetivos."
+		_sync_scroll_height()
+		call_deferred("_sync_scroll_height")
 		return
 
 	for entry in entries:
 		_list_box.add_child(_build_objective_card(entry))
+	_sync_scroll_height()
+	call_deferred("_sync_scroll_height")
+
+
+func _sync_scroll_height() -> void:
+	if _scroll == null or _list_box == null:
+		return
+	var desired_h := EMPTY_SCROLL_HEIGHT
+	if _empty_lbl == null or not _empty_lbl.visible:
+		var natural_h := _list_box.get_combined_minimum_size().y
+		desired_h = clampf(natural_h + 4.0, MIN_SCROLL_HEIGHT, MAX_SCROLL_HEIGHT)
+	_scroll.custom_minimum_size = Vector2(_content_width, desired_h)
+	layout_changed.emit()
 
 
 func _build_objective_card(entry: Dictionary) -> PanelContainer:
@@ -177,7 +200,7 @@ func _build_objective_card(entry: Dictionary) -> PanelContainer:
 
 	var title_lbl := Label.new()
 	title_lbl.text = "%s %s" % ["[x]" if done else "[ ]", String(entry.get("text", ""))]
-	title_lbl.custom_minimum_size = Vector2(_content_width - 22.0, 0)
+	title_lbl.custom_minimum_size = Vector2(_content_width - 26.0, 0)
 	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_lbl.add_theme_font_size_override("font_size", 7)
 	title_lbl.add_theme_color_override(
@@ -190,7 +213,7 @@ func _build_objective_card(entry: Dictionary) -> PanelContainer:
 	if not detail.is_empty():
 		var detail_lbl := Label.new()
 		detail_lbl.text = detail
-		detail_lbl.custom_minimum_size = Vector2(_content_width - 22.0, 0)
+		detail_lbl.custom_minimum_size = Vector2(_content_width - 26.0, 0)
 		detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		detail_lbl.add_theme_font_size_override("font_size", 6)
 		detail_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.78, 0.90))

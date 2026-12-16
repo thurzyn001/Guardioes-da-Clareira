@@ -122,7 +122,9 @@ As músicas atuais estão em WAV e dominam o tamanho do repositório. Converter 
 - `scripts/deep_forest_border.gd`: constrói a borda da floresta profunda, muro, lanternas, olhos amarelos e registra os pontos e zonas de ancoragem (`get_lore_anchor_spots` / `get_lore_anchor_zones`) via grupo `lore_anchor_providers`
 - `scripts/lore_letter_catalog.gd`: catálogo dos 4 poemas das cartas deixadas, restrições opcionais de zona/saída (`anchor_zone` / `anchor_center` / `anchor_max_distance`) e descrições por superfície (`chão`, `muro`, `árvore`, `pedra` e locais/recursos futuros)
 - `scripts/lore_letter_spawner.gd`: distribui primeiro cartas vinculadas a zonas/saídas (como `Carta do Portão` próxima à entrada da floresta e `Carta do Último Vigia` próxima à clareira inicial acompanhada da `StarterBackpack`), mantendo todas as cartas que não são a do portão longe do muro norte (`min_wall_distance`), e depois distribui as demais pelas superfícies registradas nos grupos `lore_anchor_providers` e `lore_anchor_hosts`
-- `scripts/starter_backpack.gd`: mochila interativa (`StarterBackpack`) posicionada junto à `Carta do Último Vigia` que entrega espada, picareta e machado de pedra ao inventário (que agora inicia vazio) e mantém seta no `LoreLocatorHud` se a carta for lida antes da coleta
+- `scripts/starter_backpack.gd`: mochila interativa (`StarterBackpack`) posicionada junto à `Carta do Último Vigia` que equipa a `Mochila do Vigia` e entrega espada, picareta e machado de pedra ao inventário
+- `scripts/world_chest.gd` e `scripts/chest_ui.gd`: baú colocável no mundo (`WorldChest`, `12` slots, `collision_layer = 16`) com UI própria (`ChestModal`), transferência por arraste/clique e drop completo dos itens guardados ao ser quebrado com o machado
+- `scripts/player_backpack_rummage.gd`: animação de agachar e mexer na mochila enquanto o inventário está aberto com uma mochila equipada
 - `scripts/lore_sign.gd`: carta interativa configurável (`setup(...)`, `attach_to_anchor(...)`, queda automática para o chão via `detach_to_ground()` se o recurso hospedeiro for destruído), com sinal `sign_read(sign_id)` que coleta a carta em `Inventory.important_items` ao ler e abre no leitor compartilhado
 - `scripts/lore_reader_modal.gd`: leitor modal em pergaminho de alto contraste (`LoreReaderModal`, layer `25`) compartilhado entre cartas do mundo e releitura na aba **Importantes**, com exibição completa sem corte de versos e paginação `<` / `>` entre registros guardados
 - `scripts/lore_locator_hud.gd`: indicador direcional (`LoreLocatorHud`, layer `5`) com setas ao redor do jogador apontando para cartas não lidas dentro de `detect_radius` (`165 px`)
@@ -148,8 +150,8 @@ Cada critter cuida do próprio movimento e comportamento. `nature_ambience.gd` �
 Grande parte da UI é construída por código, não montada visualmente nas cenas:
 
 - `scripts/main_menu.gd`: menu principal (com subpainéis de música/sons, vídeo/tela, controles e créditos)
-- `scripts/inventory_ui.gd`: HUD, hotbar, inventário ampliado/semitransparente com abas **Mochila**, **Você**, **Crafting**, **Importantes** e **Objetivos** e orquestração de modais
-- `scripts/inventory_character_tab.gd`: aba **Você** (`InventoryCharacterTab`) com mãos, armaduras, face/acessórios e slot de mochila removível (reduz de 18 para 6 slots quando as fileiras extras estão vazias)
+- `scripts/inventory_ui.gd`: HUD, hotbar, inventário ampliado/semitransparente com **Você** lado a lado com os slots da **Mochila**, controle de drop com slider de quantidade e abas **Crafting**, **Importantes** e **Objetivos**
+- `scripts/inventory_character_tab.gd`: painel **Você** (`InventoryCharacterTab`) ao lado da grade do inventário, com slots arrastáveis de mãos, armaduras, face/acessórios e mochila removível
 - `scripts/crafting_catalog.gd` e `scripts/inventory_crafting_tab.gd`: receitas e aba **Crafting** (`Baú`, refinamento de `Gravetos` e `Tocha Simples` bloqueada como `WIP`)
 - `scripts/inventory_objectives_tab.gd`: aba **Objetivos** do inventário (`InventoryObjectivesTab`) com filtros **Ativos**, **Concluídos** e **Todos** sincronizada via sinal `objectives_changed`
 - `scripts/lore_reader_modal.gd`: modal compartilhado de leitura/releitura em pergaminho (`LoreReaderModal`)

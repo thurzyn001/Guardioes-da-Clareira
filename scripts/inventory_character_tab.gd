@@ -1,21 +1,29 @@
 class_name InventoryCharacterTab
 extends VBoxContainer
-## "Você" character sheet tab displaying hands, armor, accessories/face, and removable backpack slot.
+## Compact "Você" character equipment panel rendered side-by-side with the inventory grid,
+## supporting drag-and-drop between inventory slots and hands, armor, accessories, face, and backpack.
 
 const PLAYER_PORTRAIT := preload("res://assets/sprites/player.png")
+const EQ_SLOT_SIZE := Vector2(26, 26)
 
-var _content_width: float = 376.0
-var _slot_widgets: Dictionary = {}
-var _backpack_btn: Button
-var _capacity_lbl: Label
+signal layout_changed
+
+var _on_rich_drop: Callable = Callable()
+var _slot_buttons: Dictionary = {}
+var _main_hand_icon: TextureRect
+var _main_hand_slot: PanelContainer
+var _status_panel: PanelContainer
 var _status_lbl: Label
-var _last_status_text: String = "Equipamentos, mãos e mochila do personagem."
-var _last_status_color: Color = Color(0.88, 0.82, 0.72, 0.95)
+var _last_status_text: String = ""
+var _style_normal: StyleBoxFlat
+var _style_hover: StyleBoxFlat
+var _style_backpack: StyleBoxFlat
 
 
-func setup(content_width: float) -> void:
-	_content_width = content_width
+func setup(on_rich_drop: Callable) -> void:
+	_on_rich_drop = on_rich_drop
 	add_theme_constant_override("separation", 4)
+	_create_styles()
 	_build_ui()
 	refresh()
 
@@ -24,197 +32,218 @@ func get_last_status_text() -> String:
 	return _last_status_text
 
 
+func show_feedback(text: String, is_error: bool = false) -> void:
+	_last_status_text = text
+	if _status_panel and _status_lbl:
+		_status_lbl.text = text
+		_status_lbl.add_theme_color_override(
+			"font_color",
+			Color(1.0, 0.58, 0.52, 1.0) if is_error else Color(0.64, 0.94, 0.62, 1.0)
+		)
+		_status_panel.visible = not text.is_empty()
+		layout_changed.emit()
+
+
+func clear_feedback() -> void:
+	var was_visible := _status_panel != null and _status_panel.visible
+	_last_status_text = ""
+	if _status_panel:
+		_status_panel.visible = false
+	if was_visible:
+		layout_changed.emit()
+
+
+func _create_styles() -> void:
+	_style_normal = StyleBoxFlat.new()
+	_style_normal.bg_color = Color(0.22, 0.16, 0.20, 0.88)
+	_style_normal.border_color = Color(0.50, 0.37, 0.39, 1.0)
+	_style_normal.set_border_width_all(1)
+	_style_normal.set_corner_radius_all(3)
+
+	_style_hover = _style_normal.duplicate()
+	_style_hover.bg_color = Color(0.34, 0.24, 0.27, 0.95)
+	_style_hover.border_color = Color(1.0, 0.85, 0.45, 1.0)
+	_style_hover.set_border_width_all(2)
+
+	_style_backpack = _style_normal.duplicate()
+	_style_backpack.bg_color = Color(0.27, 0.19, 0.17, 0.92)
+	_style_backpack.border_color = Color(0.86, 0.70, 0.46, 1.0)
+
+
 func _build_ui() -> void:
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 6)
-	add_child(columns)
+	var title := Label.new()
+	title.text = "Você"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 8)
+	title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.56, 1.0))
+	add_child(title)
 
-	# Left Column: Armaduras
+	var body := HBoxContainer.new()
+	body.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_theme_constant_override("separation", 6)
+	add_child(body)
+
+	# Left column: Armaduras (Cabeça, Peito, Pernas, Pés)
 	var armor_col := VBoxContainer.new()
-	armor_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	armor_col.add_theme_constant_override("separation", 3)
-	columns.add_child(armor_col)
-	armor_col.add_child(_make_section_header("Armaduras"))
-	armor_col.add_child(_make_equip_row("head", "Cabeça"))
-	armor_col.add_child(_make_equip_row("chest", "Peito"))
-	armor_col.add_child(_make_equip_row("legs", "Pernas"))
-	armor_col.add_child(_make_equip_row("feet", "Pés"))
+	body.add_child(armor_col)
+	armor_col.add_child(_make_labeled_eq_slot("head", "Cab."))
+	armor_col.add_child(_make_labeled_eq_slot("chest", "Peito"))
+	armor_col.add_child(_make_labeled_eq_slot("legs", "Pern."))
+	armor_col.add_child(_make_labeled_eq_slot("feet", "Pés"))
 
-	# Center Column: Character Portrait + Hands + Removable Backpack
+	# Center column: Portrait + Hands + Backpack slot
 	var center_col := VBoxContainer.new()
-	center_col.custom_minimum_size = Vector2(132, 0)
-	center_col.add_theme_constant_override("separation", 3)
-	columns.add_child(center_col)
+	center_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	center_col.add_theme_constant_override("separation", 4)
+	body.add_child(center_col)
 
-	var portrait_panel := PanelContainer.new()
+	var portrait_box := PanelContainer.new()
 	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color(0.14, 0.10, 0.14, 0.84)
+	psb.bg_color = Color(0.14, 0.10, 0.14, 0.86)
 	psb.border_color = Color(0.72, 0.58, 0.48, 0.95)
 	psb.set_border_width_all(1)
 	psb.set_corner_radius_all(4)
-	psb.set_content_margin_all(4)
-	portrait_panel.add_theme_stylebox_override("panel", psb)
-	center_col.add_child(portrait_panel)
-
-	var portrait_row := HBoxContainer.new()
-	portrait_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	portrait_row.add_theme_constant_override("separation", 6)
-	portrait_panel.add_child(portrait_row)
+	psb.set_content_margin_all(5)
+	portrait_box.add_theme_stylebox_override("panel", psb)
+	center_col.add_child(portrait_box)
 
 	var portrait := TextureRect.new()
 	portrait.texture = PLAYER_PORTRAIT
-	portrait.custom_minimum_size = Vector2(28, 28)
+	portrait.custom_minimum_size = Vector2(36, 36)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	portrait_row.add_child(portrait)
+	portrait_box.add_child(portrait)
 
-	var bio_col := VBoxContainer.new()
-	bio_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bio_col.add_theme_constant_override("separation", 1)
-	portrait_row.add_child(bio_col)
+	var hands_row := HBoxContainer.new()
+	hands_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hands_row.add_theme_constant_override("separation", 4)
+	center_col.add_child(hands_row)
+	hands_row.add_child(_make_main_hand_slot())
+	hands_row.add_child(_make_labeled_eq_slot("off_hand", "Esq."))
 
-	var name_lbl := Label.new()
-	name_lbl.text = "Você"
-	name_lbl.add_theme_font_size_override("font_size", 8)
-	name_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.56, 1.0))
-	bio_col.add_child(name_lbl)
+	var bp_center := CenterContainer.new()
+	center_col.add_child(bp_center)
+	bp_center.add_child(_make_labeled_eq_slot("backpack", "Mochila", true))
 
-	_capacity_lbl = Label.new()
-	_capacity_lbl.add_theme_font_size_override("font_size", 6)
-	_capacity_lbl.add_theme_color_override("font_color", Color(0.88, 0.84, 0.78, 0.95))
-	bio_col.add_child(_capacity_lbl)
-
-	center_col.add_child(_make_section_header("Mãos e Mochila"))
-	center_col.add_child(_make_equip_row("main_hand", "Mão Dir."))
-	center_col.add_child(_make_equip_row("off_hand", "Mão Esq."))
-	center_col.add_child(_make_backpack_row())
-
-	# Right Column: Face & Acessórios
+	# Right column: Face & Acessórios
 	var acc_col := VBoxContainer.new()
-	acc_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	acc_col.add_theme_constant_override("separation", 3)
-	columns.add_child(acc_col)
-	acc_col.add_child(_make_section_header("Acessórios"))
-	acc_col.add_child(_make_equip_row("face", "Face"))
-	acc_col.add_child(_make_equip_row("neck", "Colar"))
-	acc_col.add_child(_make_equip_row("ring_1", "Anel 1"))
-	acc_col.add_child(_make_equip_row("ring_2", "Anel 2"))
+	body.add_child(acc_col)
+	acc_col.add_child(_make_labeled_eq_slot("face", "Face"))
+	acc_col.add_child(_make_labeled_eq_slot("neck", "Colar"))
+	acc_col.add_child(_make_labeled_eq_slot("ring_1", "Anel 1"))
+	acc_col.add_child(_make_labeled_eq_slot("ring_2", "Anel 2"))
 
-	var status_panel := PanelContainer.new()
+	# Hidden unless an action/error occurs
+	_status_panel = PanelContainer.new()
 	var ssb := StyleBoxFlat.new()
-	ssb.bg_color = Color(0.12, 0.08, 0.12, 0.78)
-	ssb.border_color = Color(0.49, 0.37, 0.39, 0.90)
+	ssb.bg_color = Color(0.12, 0.08, 0.12, 0.84)
+	ssb.border_color = Color(0.60, 0.42, 0.42, 0.92)
 	ssb.set_border_width_all(1)
 	ssb.set_corner_radius_all(3)
-	ssb.set_content_margin_all(4)
-	status_panel.add_theme_stylebox_override("panel", ssb)
-	add_child(status_panel)
+	ssb.set_content_margin_all(3)
+	_status_panel.add_theme_stylebox_override("panel", ssb)
+	_status_panel.visible = false
+	add_child(_status_panel)
 
 	_status_lbl = Label.new()
-	_status_lbl.text = _last_status_text
-	_status_lbl.custom_minimum_size = Vector2(_content_width - 14.0, 12)
+	_status_lbl.custom_minimum_size = Vector2(126, 0)
 	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status_lbl.add_theme_font_size_override("font_size", 7)
-	_status_lbl.add_theme_color_override("font_color", _last_status_color)
-	status_panel.add_child(_status_lbl)
+	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_lbl.add_theme_font_size_override("font_size", 6)
+	_status_panel.add_child(_status_lbl)
 
 
-func _make_section_header(title: String) -> Label:
+func _make_main_hand_slot() -> VBoxContainer:
+	var wrap := VBoxContainer.new()
+	wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	wrap.add_theme_constant_override("separation", 1)
+
 	var lbl := Label.new()
-	lbl.text = title
-	lbl.add_theme_font_size_override("font_size", 7)
-	lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.56, 1.0))
-	return lbl
+	lbl.text = "Dir."
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 6)
+	lbl.add_theme_color_override("font_color", Color(0.86, 0.80, 0.72, 0.92))
+	wrap.add_child(lbl)
+
+	_main_hand_slot = PanelContainer.new()
+	_main_hand_slot.custom_minimum_size = EQ_SLOT_SIZE
+	_main_hand_slot.add_theme_stylebox_override("panel", _style_normal)
+	_main_hand_slot.tooltip_text = "Mão Principal"
+	wrap.add_child(_main_hand_slot)
+
+	var center := CenterContainer.new()
+	_main_hand_slot.add_child(center)
+
+	_main_hand_icon = TextureRect.new()
+	_main_hand_icon.custom_minimum_size = Vector2(16, 16)
+	_main_hand_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_main_hand_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_main_hand_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	center.add_child(_main_hand_icon)
+	return wrap
 
 
-func _make_equip_row(slot_key: String, label_text: String) -> PanelContainer:
-	var card := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.20, 0.14, 0.18, 0.82)
-	sb.border_color = Color(0.49, 0.37, 0.39, 0.90)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(3)
-	sb.set_content_margin_all(3)
-	card.add_theme_stylebox_override("panel", sb)
+func _make_labeled_eq_slot(slot_key: String, short_label: String, is_backpack: bool = false) -> VBoxContainer:
+	var wrap := VBoxContainer.new()
+	wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	wrap.add_theme_constant_override("separation", 1)
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	card.add_child(row)
+	var lbl := Label.new()
+	lbl.text = short_label
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 6)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.56, 1.0) if is_backpack else Color(0.86, 0.80, 0.72, 0.92))
+	wrap.add_child(lbl)
 
-	var icon_rect := TextureRect.new()
-	icon_rect.custom_minimum_size = Vector2(14, 14)
-	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	row.add_child(icon_rect)
+	var btn := InventorySlotButton.new()
+	btn.slot_kind = "equipment"
+	btn.slot_key = slot_key
+	btn.custom_minimum_size = EQ_SLOT_SIZE
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.on_rich_drop_callback = _on_rich_drop
+	btn.pressed.connect(_on_equipment_slot_clicked.bind(slot_key))
 
-	var text_col := VBoxContainer.new()
-	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text_col.add_theme_constant_override("separation", 0)
-	row.add_child(text_col)
+	var base_style := _style_backpack if is_backpack else _style_normal
+	btn.add_theme_stylebox_override("normal", base_style)
+	btn.add_theme_stylebox_override("hover", _style_hover)
+	btn.add_theme_stylebox_override("pressed", _style_hover)
 
-	var slot_lbl := Label.new()
-	slot_lbl.text = label_text
-	slot_lbl.add_theme_font_size_override("font_size", 6)
-	slot_lbl.add_theme_color_override("font_color", Color(0.84, 0.78, 0.72, 0.90))
-	text_col.add_child(slot_lbl)
+	var icon := TextureRect.new()
+	icon.name = "Icon"
+	icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	icon.custom_minimum_size = Vector2(16, 16)
+	icon.offset_left = -8
+	icon.offset_top = -8
+	icon.offset_right = 8
+	icon.offset_bottom = 8
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(icon)
 
-	var val_lbl := Label.new()
-	val_lbl.clip_text = true
-	val_lbl.add_theme_font_size_override("font_size", 7)
-	val_lbl.add_theme_color_override("font_color", Color(0.96, 0.93, 0.88, 1.0))
-	text_col.add_child(val_lbl)
-
-	_slot_widgets[slot_key] = {"icon": icon_rect, "value": val_lbl}
-	return card
+	wrap.add_child(btn)
+	_slot_buttons[slot_key] = btn
+	return wrap
 
 
-func _make_backpack_row() -> PanelContainer:
-	var card := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.24, 0.17, 0.16, 0.88)
-	sb.border_color = Color(0.84, 0.68, 0.46, 0.95)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(3)
-	sb.set_content_margin_all(3)
-	card.add_theme_stylebox_override("panel", sb)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	card.add_child(row)
-
-	var icon_rect := TextureRect.new()
-	icon_rect.custom_minimum_size = Vector2(14, 14)
-	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	row.add_child(icon_rect)
-
-	var text_col := VBoxContainer.new()
-	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text_col.add_theme_constant_override("separation", 0)
-	row.add_child(text_col)
-
-	var slot_lbl := Label.new()
-	slot_lbl.text = "Mochila"
-	slot_lbl.add_theme_font_size_override("font_size", 6)
-	slot_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.56, 1.0))
-	text_col.add_child(slot_lbl)
-
-	var val_lbl := Label.new()
-	val_lbl.clip_text = true
-	val_lbl.add_theme_font_size_override("font_size", 6)
-	val_lbl.add_theme_color_override("font_color", Color(0.96, 0.93, 0.88, 1.0))
-	text_col.add_child(val_lbl)
-
-	_backpack_btn = SettingsPanels.make_button("Tirar", toggle_backpack, 38.0, 16.0, 6)
-	_backpack_btn.focus_mode = Control.FOCUS_NONE
-	_backpack_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_backpack_btn)
-
-	_slot_widgets["backpack"] = {"icon": icon_rect, "value": val_lbl}
-	return card
+func _on_equipment_slot_clicked(slot_key: String) -> void:
+	if slot_key == "backpack":
+		toggle_backpack()
+		return
+	var cur := Inventory.get_equipment_item_id(slot_key)
+	if not cur.is_empty():
+		var res := Inventory.unequip_to_inventory_slot(slot_key, -1)
+		if bool(res.get("ok", false)):
+			clear_feedback()
+			AudioManager.play_sfx("inv_move", 0.05, -4.0)
+		else:
+			show_feedback(String(res.get("reason", "")), true)
+			AudioManager.play_sfx("clink_immune", 0.08, -5.0)
+		refresh()
 
 
 func toggle_backpack() -> Dictionary:
@@ -224,52 +253,26 @@ func toggle_backpack() -> Dictionary:
 	else:
 		res = Inventory.equip_backpack_from_inventory()
 
-	_last_status_text = String(res.get("reason", ""))
 	if bool(res.get("ok", false)):
-		_last_status_color = Color(0.62, 0.94, 0.60, 1.0)
+		clear_feedback()
 		AudioManager.play_sfx("inv_open", 0.06, -3.0)
 	else:
-		_last_status_color = Color(1.0, 0.58, 0.52, 1.0)
+		show_feedback(String(res.get("reason", "")), true)
 		AudioManager.play_sfx("clink_immune", 0.08, -5.0)
 	refresh()
 	return res
 
 
 func refresh() -> void:
-	if _slot_widgets.is_empty():
-		return
+	if _main_hand_icon:
+		var main_item := Inventory.get_equipped_item()
+		_main_hand_icon.texture = main_item.icon if main_item else null
+		if _main_hand_slot:
+			_main_hand_slot.tooltip_text = main_item.display_name if main_item else "Mão Principal"
 
-	var main_item := Inventory.get_equipped_item()
-	_apply_widget("main_hand", main_item, "Mão livre")
-
-	for eq_key in Inventory.EQUIPMENT_SLOTS:
-		var item_data := Inventory.get_equipment_item_data(eq_key)
-		_apply_widget(eq_key, item_data, "Vazio")
-
-	var has_bp := Inventory.has_backpack_equipped()
-	var active_slots := Inventory.get_active_slot_count()
-	if _capacity_lbl:
-		_capacity_lbl.text = "%d slots • %s" % [active_slots, "3 fileiras" if has_bp else "1 fileira"]
-	if _backpack_btn:
-		_backpack_btn.text = "Tirar" if has_bp else "Equipar"
-		_backpack_btn.disabled = (not has_bp) and Inventory.get_item_count("watcher_backpack") <= 0
-
-	if _status_lbl:
-		_status_lbl.text = _last_status_text
-		_status_lbl.add_theme_color_override("font_color", _last_status_color)
-
-
-func _apply_widget(slot_key: String, data: ItemData, empty_text: String) -> void:
-	if not _slot_widgets.has(slot_key):
-		return
-	var w: Dictionary = _slot_widgets[slot_key]
-	var icon_rect := w["icon"] as TextureRect
-	var val_lbl := w["value"] as Label
-	if data != null:
-		icon_rect.texture = data.icon
-		val_lbl.text = data.display_name
-		val_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.82, 1.0))
-	else:
-		icon_rect.texture = null
-		val_lbl.text = empty_text
-		val_lbl.add_theme_color_override("font_color", Color(0.72, 0.67, 0.64, 0.85))
+	for slot_key in _slot_buttons.keys():
+		var btn := _slot_buttons[slot_key] as InventorySlotButton
+		var icon := btn.get_node("Icon") as TextureRect
+		var data := Inventory.get_equipment_item_data(String(slot_key))
+		icon.texture = data.icon if data else null
+		btn.tooltip_text = data.display_name if data else String(slot_key)

@@ -38,6 +38,12 @@ Instruções para agentes de IA e colaboradores que forem mexer neste projeto.
 - Não esconda erro com retorno silencioso quando o jogador ou o desenvolvedor precisa saber que algo falhou.
 - Comentários devem explicar o porquê de regras e decisões, não repetir o que o código já diz.
 
+## Regras de UI e Itens
+
+- **UI enxuta (sem marcadores ou textos informativos excessivos):** evite adicionar contadores entre parênteses em abas/filtros, legendas de ajuda, subtítulos óbvios ou avisos fixos de estado na interface. Só adicione marcadores, contadores ou textos informativos extras quando o usuário solicitar explicitamente.
+- **Dimensionamento adaptativo ao conteúdo:** painéis, modais e janelas com abas (como o inventário) devem ajustar largura e altura dinamicamente ao conteúdo necessário da aba ou estado ativo, evitando grandes espaços vazios não utilizados e sempre respeitando os limites da viewport base (`480×270`).
+- **Todo item novo deve ter sprite em todos os contextos:** ao criar qualquer item novo no `Inventory`, garanta que ele tenha sprite/visual funcional **na mão do personagem** (quando selecionado na hotbar), **no chão** (como `Pickup` ao dropar ou cair de recursos) e **em baús/inventário** (ícone nítido nos slots).
+
 ## Pontos quentes conhecidos
 
 - `scripts/player.gd` é o maior script do projeto e concentra movimento, pulo, stamina, ferramentas, animações, estados especiais e câmera. Não adicione responsabilidades novas nele sem considerar extrair um componente.

@@ -172,6 +172,17 @@ func _test_inventory_and_stacking() -> void:
 	_assert_eq(_inv.get_item_count("grass"), 2, "WIP craft error does not consume grass")
 	_assert_eq(_inv.get_item_count("sap"), 1, "WIP craft error does not consume sap")
 	_assert_eq(_inv.get_item_count("stick"), 2, "WIP craft error does not consume sticks")
+
+	# Verify every registered item has a valid icon (hand, chest, and ground parity)
+	for item_id in ["stone_sword", "stone_pickaxe", "stone_axe", "wood", "stone", "grass", "sap", "stick", "chest", "simple_torch", "watcher_backpack", "lore_letter"]:
+		var idata: Resource = _inv.get_item_data(item_id)
+		_assert_true(idata != null and idata.icon != null, "Item '%s' has valid sprite texture for hand/chest/ground" % item_id)
+
+	# Equipment drag-and-drop helpers (off_hand + backpack)
+	var eq_off: Dictionary = _inv.equip_from_inventory_slot(0, "off_hand")
+	_assert_true(bool(eq_off.get("ok", false)) and _inv.get_equipment_item_id("off_hand") == "stone_sword", "equip_from_inventory_slot moves item into off_hand")
+	var uneq_off: Dictionary = _inv.unequip_to_inventory_slot("off_hand", 0)
+	_assert_true(bool(uneq_off.get("ok", false)) and _inv.get_slot(0).get("item_id", "") == "stone_sword", "unequip_to_inventory_slot returns item to target slot")
 	_inv.reset_to_default()
 
 
@@ -745,35 +756,133 @@ func _test_full_e2e_gameplay_flow() -> void:
 	_inv.add_item("grass", 2)
 	_inv.add_item("sap", 1)
 	_inv.add_item("stick", 2)
+	_inv.add_item("wood", 10)
+
+	# Verify held-item sprite renders in hand for non-tool items too (e.g. wood, grass, sap, stick, chest)
+	_inv.add_item("chest", 1)
+	var chest_slot_idx := -1
+	for s_idx in range(_inv.HOTBAR_SIZE):
+		if _inv.get_slot(s_idx).get("item_id", "") == "chest":
+			chest_slot_idx = s_idx
+			break
+	if chest_slot_idx == -1:
+		_inv.move_or_swap_slot(6, 5) # ensure chest is in hotbar
+		for s_idx in range(_inv.HOTBAR_SIZE):
+			if _inv.get_slot(s_idx).get("item_id", "") == "chest":
+				chest_slot_idx = s_idx
+				break
+	if chest_slot_idx == -1:
+		for s_idx in range(_inv.get_active_slot_count()):
+			if _inv.get_slot(s_idx).get("item_id", "") == "chest":
+				_inv.move_or_swap_slot(s_idx, 5)
+				chest_slot_idx = 5
+				break
+	_inv.select_hotbar_slot(chest_slot_idx)
+	_assert_true(player._tools.is_tool_visible() and player._tools.current_tool_id == "chest", "Non-tool item 'chest' renders sprite in player's hand")
+
+	# Place WorldChest, open ChestModal, store items, and break with axe -> drops chest + stored items!
+	var placed_chest: Node2D = player.try_place_equipped_chest(player.global_position + Vector2(26.0, 0.0))
+	_assert_true(placed_chest != null, "Player places WorldChest into world from hotbar")
+	_assert_eq(_inv.get_item_count("chest"), 0, "Placing chest consumes 1 chest from inventory")
+	placed_chest.call("open_chest")
+	_assert_true(inv_ui._chest_modal.is_open() and bool(player.is_using_chest), "Opening WorldChest shows ChestModal and pauses player")
+	placed_chest.call("add_item", "wood", 4)
+	placed_chest.call("add_item", "sap", 1)
+	_assert_eq(placed_chest.call("get_slot", 0).get("count", 0), 4, "WorldChest stores 4 wood in slot 0")
+	inv_ui._chest_modal.close()
+	_assert_true(not inv_ui._chest_modal.is_open() and not bool(player.is_using_chest), "Closing ChestModal restores player control")
+
+	_inv.select_hotbar_slot(2) # stone_axe
+	var axe_data: Resource = _inv.get_equipped_item()
+	placed_chest.call("take_hit", axe_data, player.global_position)
+	placed_chest.call("take_hit", axe_data, player.global_position)
+	placed_chest.call("take_hit", axe_data, player.global_position)
+	await process_frame
+	await physics_frame
+	var chest_drop_ids: Array[String] = []
+	for p in get_nodes_in_group("pickups"):
+		chest_drop_ids.append(String(p.get("item_id")))
+		p.queue_free()
+	_assert_true(chest_drop_ids.has("chest") and chest_drop_ids.has("wood") and chest_drop_ids.has("sap"), "Breaking WorldChest drops chest + all stored items (got %s)" % str(chest_drop_ids))
+	await process_frame
 
 	_assert_true(inv_ui._objective_hud._complete_lbl.visible, "ObjectiveHud marks completion when all 4 letters + torch materials done")
 	_inv.toggle_inventory(1)
 	_assert_true(_inv.is_inventory_open, "Inventory toggles open")
+	await physics_frame
+	await physics_frame
+	_assert_true(player._rummage.is_rummaging, "Opening inventory with backpack equipped plays crouch-and-rummage animation")
+	_assert_true(String(player.anim_sprite.animation).begins_with("crouch_idle_"), "Player crouches while rummaging backpack")
+
 	var inv_min_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
-	_assert_true(inv_min_sz.x >= 360.0 and inv_min_sz.x <= 440.0 and inv_min_sz.y <= 255.0, "Larger Inventory panel fits within 480x270 viewport (min=%s)" % str(inv_min_sz))
+	_assert_true(inv_min_sz.x >= 320.0 and inv_min_sz.x <= 440.0 and inv_min_sz.y <= 255.0, "Mochila+Você Inventory panel fits compactly within 480x270 viewport (min=%s)" % str(inv_min_sz))
 	var panel_sb := inv_ui._inventory_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	_assert_true(panel_sb != null and panel_sb.bg_color.a < 0.90, "Inventory panel background is semi-transparent")
 
-	# Ensure no tab button displays parentheses counters
-	for tab_btn in [inv_ui._tab_backpack_btn, inv_ui._tab_character_btn, inv_ui._tab_crafting_btn, inv_ui._tab_important_btn, inv_ui._tab_objectives_btn]:
+	# Ensure Você is visible side-by-side inside Mochila and removed filler texts are absent
+	_assert_true(inv_ui._character_section.visible, "Você panel is visible side-by-side next to inventory slots")
+	for tab_btn in [inv_ui._tab_backpack_btn, inv_ui._tab_crafting_btn, inv_ui._tab_important_btn, inv_ui._tab_objectives_btn]:
 		_assert_true(not (tab_btn as Button).text.contains("("), "Tab button '%s' has no parentheses counter" % (tab_btn as Button).text)
 
-	inv_ui.set_inventory_tab("character")
-	_assert_eq(inv_ui.get_active_tab(), "character", "InventoryUI switches cleanly to Você tab")
+	var forbidden_texts := ["Sem mochila", "Receitas disponíveis", "Selecione um item", "6 slots", "1 fileira"]
+	var ui_stack: Array[Node] = [inv_ui._inventory_panel]
+	while not ui_stack.is_empty():
+		var un: Node = ui_stack.pop_back()
+		if un is Label and (un as Label).visible:
+			var utxt := (un as Label).text
+			for bad in forbidden_texts:
+				_assert_true(not utxt.contains(bad), "Inventory UI removed unwanted info text '%s' (found '%s')" % [bad, utxt])
+		for child in un.get_children():
+			ui_stack.append(child)
+
+	# Test dropping partial quantity via Drop Slider
+	var wood_slot_idx := -1
+	for s_idx in range(_inv.get_active_slot_count()):
+		if _inv.get_slot(s_idx).get("item_id", "") == "wood" and int(_inv.get_slot(s_idx).get("count", 0)) >= 5:
+			wood_slot_idx = s_idx
+			break
+	if wood_slot_idx >= 0:
+		var wood_pre: int = int(_inv.get_slot(wood_slot_idx).get("count", 0))
+		inv_ui.select_drop_slot(wood_slot_idx)
+		_assert_true(inv_ui._drop_bar.visible and int(inv_ui._drop_slider.max_value) == wood_pre, "Drop slider scales cleanly to selected stack count")
+		inv_ui._drop_slider.value = 3
+		var drop_res: Dictionary = inv_ui.drop_selected_item()
+		_assert_true(bool(drop_res.get("ok", false)) and int(drop_res.get("amount", 0)) == 3, "Dropping via slider drops exact selected quantity (3)")
+		_assert_eq(int(_inv.get_slot(wood_slot_idx).get("count", 0)), wood_pre - 3, "Inventory stack reduced accurately after drop")
+		await process_frame
+		var found_dropped_wood := false
+		for p in get_nodes_in_group("pickups"):
+			if String(p.get("item_id")) == "wood" and int(p.get("amount")) == 3:
+				found_dropped_wood = true
+				p.queue_free()
+		_assert_true(found_dropped_wood, "Dropped wood spawned as a world Pickup with amount=3")
+
+	# Drag-and-drop between Mochila slots and Você panel (backpack blocked when extra row occupied)
 	_inv.slots[10] = {"item_id": "wood", "count": 1}
-	var ui_blocked_bp: Dictionary = inv_ui._character_section.toggle_backpack()
-	_assert_true(not bool(ui_blocked_bp.get("ok", true)), "Você tab blocks removing backpack when extra slot has items")
+	inv_ui._on_rich_slot_drop({"source_kind": "equipment", "from_key": "backpack"}, {"target_kind": "inventory", "to_index": 5})
+	_assert_true(_inv.has_backpack_equipped(), "Dragging backpack out of Você is blocked when extra slot has items")
 	_inv.slots[10] = {}
 
 	inv_ui.set_inventory_tab("crafting")
+	await process_frame
 	_assert_eq(inv_ui.get_active_tab(), "crafting", "InventoryUI switches cleanly to Crafting tab")
+	var craft_min_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
+	_assert_true(craft_min_sz.x <= 440.0 and craft_min_sz.y <= 255.0, "Crafting tab fits within 480x270 viewport (min=%s)" % str(craft_min_sz))
 	var ui_wip_res: Dictionary = inv_ui._crafting_section.attempt_craft("simple_torch")
+	await process_frame
 	_assert_true(not bool(ui_wip_res.get("ok", true)) and bool(ui_wip_res.get("wip", false)), "Crafting tab shows WIP error when attempting to craft Tocha Simples")
+	var craft_wip_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
+	_assert_true(craft_wip_sz.x <= 440.0 and craft_wip_sz.y <= 255.0, "Crafting tab with WIP status feedback still fits within 480x270 viewport (min=%s)" % str(craft_wip_sz))
 
 	inv_ui.set_inventory_tab("important")
+	await process_frame
 	_assert_eq(inv_ui.get_active_tab(), "important", "InventoryUI switches cleanly to Important Items tab")
+	var imp_min_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
+	_assert_true(imp_min_sz.x <= 440.0 and imp_min_sz.y <= 255.0, "Important Items tab fits within 480x270 viewport (min=%s)" % str(imp_min_sz))
+	_assert_true(imp_min_sz.x < inv_min_sz.x - 20.0, "Important Items tab adapts width instead of leaving Mochila unused width (imp=%s vs backpack=%s)" % [str(imp_min_sz), str(inv_min_sz)])
 
 	inv_ui.set_inventory_tab("objectives")
+	await process_frame
 	_assert_eq(inv_ui.get_active_tab(), "objectives", "InventoryUI switches cleanly to Objectives tab")
 	_assert_eq(inv_ui.get_objectives_filter(), "all", "Objectives tab defaults to Todos filter")
 	_assert_eq(inv_ui._objective_hud.get_objectives("all").size(), 5, "Objectives tab lists all 5 discovered objectives under Todos")
@@ -782,9 +891,14 @@ func _test_full_e2e_gameplay_flow() -> void:
 	inv_ui.set_objectives_filter("completed")
 	_assert_eq(inv_ui.get_objectives_filter(), "completed", "Objectives tab switches to Concluídos filter")
 	inv_ui.set_objectives_filter("active")
+	await process_frame
 	_assert_eq(inv_ui.get_objectives_filter(), "active", "Objectives tab switches to Ativos filter")
+	var obj_empty_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
+	_assert_true(obj_empty_sz.x < inv_min_sz.x - 20.0 and obj_empty_sz.y < inv_min_sz.y - 40.0, "Empty Objectives filter shrinks inventory panel tightly (empty=%s vs backpack=%s)" % [str(obj_empty_sz), str(inv_min_sz)])
 	inv_ui.set_objectives_filter("all")
+	await process_frame
 	var obj_tab_min_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
+	_assert_true(obj_tab_min_sz.y > obj_empty_sz.y + 40.0, "Objectives tab grows dynamically when displaying 5 objectives (all=%s vs empty=%s)" % [str(obj_tab_min_sz), str(obj_empty_sz)])
 	_assert_true(obj_tab_min_sz.x <= 440.0 and obj_tab_min_sz.y <= 255.0, "Inventory Objectives tab fits within 480x270 viewport (min=%s)" % str(obj_tab_min_sz))
 	inv_ui.set_inventory_tab("important")
 	_assert_eq(inv_ui._tab_important_btn.text, "Importantes", "Important Items tab displays clean title without parentheses counter")

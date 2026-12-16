@@ -3,11 +3,18 @@ extends VBoxContainer
 ## Scrollable Crafting list tab showing required ingredients, WIP badges, and craft feedback.
 
 const Catalog := preload("res://scripts/crafting_catalog.gd")
+const MIN_SCROLL_HEIGHT := 34.0
+const MAX_SCROLL_HEIGHT := 156.0
+const MAX_SCROLL_HEIGHT_WITH_STATUS := 134.0
 
-var _content_width: float = 376.0
+signal layout_changed
+
+var _content_width: float = 330.0
+var _scroll: ScrollContainer
 var _list_box: VBoxContainer
+var _status_panel: PanelContainer
 var _status_lbl: Label
-var _last_status_text: String = "Selecione um item para ver os materiais ou construir."
+var _last_status_text: String = ""
 var _last_status_color: Color = Color(0.88, 0.82, 0.72, 0.95)
 
 
@@ -23,54 +30,64 @@ func get_last_status_text() -> String:
 
 
 func _build_ui() -> void:
-	var hdr := Label.new()
-	hdr.text = "Receitas disponíveis — materiais necessários para construir:"
-	hdr.add_theme_font_size_override("font_size", 7)
-	hdr.add_theme_color_override("font_color", Color(0.92, 0.86, 0.76, 0.95))
-	add_child(hdr)
-
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(_content_width, 134)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.custom_minimum_size = Vector2(_content_width, MIN_SCROLL_HEIGHT)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	add_child(_scroll)
 
 	_list_box = VBoxContainer.new()
-	_list_box.custom_minimum_size = Vector2(_content_width - 10.0, 0)
+	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list_box.add_theme_constant_override("separation", 4)
-	scroll.add_child(_list_box)
+	_scroll.add_child(_list_box)
 
-	var status_panel := PanelContainer.new()
+	_status_panel = PanelContainer.new()
 	var ssb := StyleBoxFlat.new()
 	ssb.bg_color = Color(0.12, 0.08, 0.12, 0.78)
 	ssb.border_color = Color(0.49, 0.37, 0.39, 0.90)
 	ssb.set_border_width_all(1)
 	ssb.set_corner_radius_all(3)
 	ssb.set_content_margin_all(4)
-	status_panel.add_theme_stylebox_override("panel", ssb)
-	add_child(status_panel)
+	_status_panel.add_theme_stylebox_override("panel", ssb)
+	_status_panel.visible = false
+	add_child(_status_panel)
 
 	_status_lbl = Label.new()
 	_status_lbl.text = _last_status_text
-	_status_lbl.custom_minimum_size = Vector2(_content_width - 14.0, 12)
+	_status_lbl.custom_minimum_size = Vector2(_content_width - 14.0, 0)
 	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status_lbl.add_theme_font_size_override("font_size", 7)
 	_status_lbl.add_theme_color_override("font_color", _last_status_color)
-	status_panel.add_child(_status_lbl)
+	_status_panel.add_child(_status_lbl)
 
 
 func refresh() -> void:
 	if _list_box == null:
 		return
 	for child in _list_box.get_children():
+		_list_box.remove_child(child)
 		child.queue_free()
 
 	for recipe in Catalog.RECIPES:
 		_list_box.add_child(_build_recipe_card(recipe))
 
-	if _status_lbl:
+	if _status_panel and _status_lbl:
+		_status_panel.visible = not _last_status_text.is_empty()
 		_status_lbl.text = _last_status_text
 		_status_lbl.add_theme_color_override("font_color", _last_status_color)
+
+	_sync_scroll_height()
+	call_deferred("_sync_scroll_height")
+
+
+func _sync_scroll_height() -> void:
+	if _scroll == null or _list_box == null:
+		return
+	var max_h := MAX_SCROLL_HEIGHT_WITH_STATUS if (_status_panel and _status_panel.visible) else MAX_SCROLL_HEIGHT
+	var natural_h := _list_box.get_combined_minimum_size().y
+	var desired_h := MIN_SCROLL_HEIGHT if Catalog.RECIPES.is_empty() else clampf(natural_h + 4.0, MIN_SCROLL_HEIGHT, max_h)
+	_scroll.custom_minimum_size = Vector2(_content_width, desired_h)
+	layout_changed.emit()
 
 
 func attempt_craft(recipe_id: String) -> Dictionary:
@@ -162,6 +179,7 @@ func _build_recipe_card(recipe: Dictionary) -> PanelContainer:
 
 	var desc_lbl := Label.new()
 	desc_lbl.text = String(recipe.get("description", ""))
+	desc_lbl.custom_minimum_size = Vector2(maxf(120.0, _content_width - 122.0), 0)
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_lbl.add_theme_font_size_override("font_size", 6)
 	desc_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.78, 0.92))

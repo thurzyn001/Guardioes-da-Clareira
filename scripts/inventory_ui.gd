@@ -3,7 +3,12 @@ extends CanvasLayer
 
 const SLOT_SIZE := Vector2(28, 28)
 const HOTBAR_SLOT_SIZE := Vector2(24, 24)
-const INV_CONTENT_WIDTH := 376.0
+const CRAFTING_CONTENT_WIDTH := 330.0
+const IMPORTANT_CONTENT_WIDTH := 264.0
+const OBJECTIVES_CONTENT_WIDTH := 264.0
+const IMPORTANT_EMPTY_SCROLL_HEIGHT := 30.0
+const IMPORTANT_MAX_SCROLL_HEIGHT := 96.0
+const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 const PauseCtrl := preload("res://scripts/pause_menu_controller.gd")
 const ObjHud := preload("res://scripts/objective_hud.gd")
 const ReaderModalScript := preload("res://scripts/lore_reader_modal.gd")
@@ -12,11 +17,13 @@ const IntroSeqScript := preload("res://scripts/intro_sequence.gd")
 const ObjectivesTabScript := preload("res://scripts/inventory_objectives_tab.gd")
 const CraftingTabScript := preload("res://scripts/inventory_crafting_tab.gd")
 const CharacterTabScript := preload("res://scripts/inventory_character_tab.gd")
+const ChestModalScript := preload("res://scripts/chest_ui.gd")
 const DEFAULT_LETTER_ICON := preload("res://assets/sprites/lore_letter.png")
 
 var _hotbar_buttons: Array[InventorySlotButton] = []
 var _inv_buttons: Array[InventorySlotButton] = []
 var _move_source_index: int = -1
+var _selected_drop_slot: int = 0
 var _active_tab: String = "backpack"
 var _selected_important_id: String = ""
 
@@ -24,20 +31,25 @@ var _hotbar_box: HBoxContainer
 var _equipped_label: Label
 var _inv_backdrop: ColorRect
 var _inventory_panel: PanelContainer
+var _inv_vbox: VBoxContainer
 var _tab_backpack_btn: Button
-var _tab_character_btn: Button
 var _tab_crafting_btn: Button
 var _tab_important_btn: Button
 var _tab_objectives_btn: Button
-var _backpack_section: VBoxContainer
-var _backpack_hint_lbl: Label
+var _backpack_section: HBoxContainer
 var _character_section: InventoryCharacterTab
 var _crafting_section: InventoryCraftingTab
 var _important_section: VBoxContainer
 var _objectives_section: InventoryObjectivesTab
+var _drop_bar: HBoxContainer
+var _drop_slider: HSlider
+var _drop_qty_lbl: Label
+var _drop_btn: Button
 var _imp_summary_lbl: Label
+var _imp_scroll: ScrollContainer
 var _imp_list: VBoxContainer
 var _imp_empty_lbl: Label
+var _imp_detail_box: PanelContainer
 var _imp_detail_title: Label
 var _imp_detail_sub: Label
 var _imp_reread_btn: Button
@@ -47,6 +59,7 @@ var _dev_music_panel: DevMusicPanel
 var _letter_reader: LoreReaderModal
 var _lore_locator: LoreLocatorHud
 var _intro_sequence: IntroSequence
+var _chest_modal: ChestModal
 var _inv_grid: GridContainer
 var _detail_name: Label
 var _detail_desc: Label
@@ -69,6 +82,7 @@ func _ready() -> void:
 	Inventory.inventory_toggled.connect(_on_inventory_toggled)
 	Inventory.important_items_changed.connect(_refresh_important_items)
 	Inventory.equipment_changed.connect(_refresh_all)
+	Inventory.item_dropped.connect(_on_item_dropped)
 
 	_refresh_all()
 	_refresh_important_items()
@@ -87,12 +101,15 @@ func _exit_tree() -> void:
 		Inventory.important_items_changed.disconnect(_refresh_important_items)
 	if Inventory.equipment_changed.is_connected(_refresh_all):
 		Inventory.equipment_changed.disconnect(_refresh_all)
+	if Inventory.item_dropped.is_connected(_on_item_dropped):
+		Inventory.item_dropped.disconnect(_on_item_dropped)
 
 
 func is_cursor_ui_open() -> bool:
 	var reader_open := _letter_reader != null and _letter_reader.is_open()
 	var intro_active := _intro_sequence != null and _intro_sequence.is_active()
-	return Inventory.is_inventory_open or get_tree().paused or reader_open or intro_active or (_dev_music_panel != null and _dev_music_panel.visible)
+	var chest_open := _chest_modal != null and _chest_modal.is_open()
+	return Inventory.is_inventory_open or get_tree().paused or reader_open or intro_active or chest_open or (_dev_music_panel != null and _dev_music_panel.visible)
 
 
 func get_active_tab() -> String:
@@ -101,14 +118,12 @@ func get_active_tab() -> String:
 
 func set_inventory_tab(tab_name: String) -> void:
 	var normalized := "backpack"
-	if tab_name in ["backpack", "character", "crafting", "important", "objectives"]:
+	if tab_name in ["backpack", "crafting", "important", "objectives"]:
 		normalized = tab_name
 	_active_tab = normalized
 	_move_source_index = -1
 	if _backpack_section:
 		_backpack_section.visible = (normalized == "backpack")
-	if _character_section:
-		_character_section.visible = (normalized == "character")
 	if _crafting_section:
 		_crafting_section.visible = (normalized == "crafting")
 	if _important_section:
@@ -120,13 +135,14 @@ func set_inventory_tab(tab_name: String) -> void:
 		_refresh_important_items()
 	elif normalized == "objectives":
 		_refresh_objectives_tab()
-	elif normalized == "character" and _character_section:
-		_character_section.refresh()
 	elif normalized == "crafting" and _crafting_section:
 		_crafting_section.refresh()
 	else:
-		_update_detail_text(Inventory.selected_hotbar_index)
+		if _character_section:
+			_character_section.refresh()
+		_update_detail_text(_selected_drop_slot)
 		_refresh_all()
+	_fit_inventory_panel()
 
 
 func set_objectives_filter(mode: String) -> void:
@@ -150,8 +166,22 @@ func get_inventory_panel_min_size() -> Vector2:
 	return Vector2.ZERO
 
 
+func _fit_inventory_panel() -> void:
+	if _inventory_panel == null:
+		return
+	_inventory_panel.reset_size()
+	call_deferred("_deferred_reset_panel_size")
+
+
+func _deferred_reset_panel_size() -> void:
+	if _inventory_panel != null and is_instance_valid(_inventory_panel):
+		_inventory_panel.reset_size()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _intro_sequence and _intro_sequence.is_active():
+		return
+	if _chest_modal and _chest_modal.is_open():
 		return
 	if _letter_reader and _letter_reader.is_open():
 		return
@@ -295,33 +325,28 @@ func _build_ui() -> void:
 	_inventory_panel = _make_panel(Color(0.16, 0.11, 0.15, 0.78), Color(0.86, 0.72, 0.56, 0.92))
 	inv_center.add_child(_inventory_panel)
 
-	var inv_vbox := VBoxContainer.new()
-	inv_vbox.custom_minimum_size = Vector2(INV_CONTENT_WIDTH, 186)
-	inv_vbox.add_theme_constant_override("separation", 5)
-	_inventory_panel.add_child(inv_vbox)
+	_inv_vbox = VBoxContainer.new()
+	_inv_vbox.add_theme_constant_override("separation", 5)
+	_inventory_panel.add_child(_inv_vbox)
 
-	# Tab Switcher Row + Close button (no counters in parentheses)
+	# Tab Switcher Row + Close button (compact minimums so narrow tabs shrink cleanly)
 	var tab_row := HBoxContainer.new()
 	tab_row.add_theme_constant_override("separation", 3)
-	inv_vbox.add_child(tab_row)
+	_inv_vbox.add_child(tab_row)
 
-	_tab_backpack_btn = _make_tab_button("Mochila", set_inventory_tab.bind("backpack"), 64.0)
+	_tab_backpack_btn = _make_tab_button("Mochila", set_inventory_tab.bind("backpack"), 50.0)
 	_tab_backpack_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tab_row.add_child(_tab_backpack_btn)
 
-	_tab_character_btn = _make_tab_button("Você", set_inventory_tab.bind("character"), 54.0)
-	_tab_character_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tab_row.add_child(_tab_character_btn)
-
-	_tab_crafting_btn = _make_tab_button("Crafting", set_inventory_tab.bind("crafting"), 66.0)
+	_tab_crafting_btn = _make_tab_button("Crafting", set_inventory_tab.bind("crafting"), 52.0)
 	_tab_crafting_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tab_row.add_child(_tab_crafting_btn)
 
-	_tab_important_btn = _make_tab_button("Importantes", set_inventory_tab.bind("important"), 78.0)
+	_tab_important_btn = _make_tab_button("Importantes", set_inventory_tab.bind("important"), 68.0)
 	_tab_important_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tab_row.add_child(_tab_important_btn)
 
-	_tab_objectives_btn = _make_tab_button("Objetivos", set_inventory_tab.bind("objectives"), 70.0)
+	_tab_objectives_btn = _make_tab_button("Objetivos", set_inventory_tab.bind("objectives"), 56.0)
 	_tab_objectives_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tab_row.add_child(_tab_objectives_btn)
 
@@ -331,19 +356,27 @@ func _build_ui() -> void:
 	close_inv_btn.focus_mode = Control.FOCUS_NONE
 	tab_row.add_child(close_inv_btn)
 
-	# Section 1: Mochila (Hotbar + Backpack Slots)
-	_backpack_section = VBoxContainer.new()
-	_backpack_section.add_theme_constant_override("separation", 5)
-	inv_vbox.add_child(_backpack_section)
+	# Section 1: Mochila + Você lado a lado (permite arrastar itens entre equipamentos e slots)
+	_backpack_section = HBoxContainer.new()
+	_backpack_section.add_theme_constant_override("separation", 8)
+	_inv_vbox.add_child(_backpack_section)
 
-	_backpack_hint_lbl = Label.new()
-	_backpack_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_backpack_hint_lbl.add_theme_font_size_override("font_size", 7)
-	_backpack_hint_lbl.add_theme_color_override("font_color", Color(0.88, 0.82, 0.72, 0.94))
-	_backpack_section.add_child(_backpack_hint_lbl)
+	_character_section = CharacterTabScript.new()
+	_character_section.setup(_on_rich_slot_drop)
+	_character_section.layout_changed.connect(_fit_inventory_panel)
+	_character_section.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_backpack_section.add_child(_character_section)
+
+	_backpack_section.add_child(VSeparator.new())
+
+	var right_inv_col := VBoxContainer.new()
+	right_inv_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_inv_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	right_inv_col.add_theme_constant_override("separation", 5)
+	_backpack_section.add_child(right_inv_col)
 
 	var grid_center := CenterContainer.new()
-	_backpack_section.add_child(grid_center)
+	right_inv_col.add_child(grid_center)
 
 	_inv_grid = GridContainer.new()
 	_inv_grid.columns = Inventory.HOTBAR_SIZE
@@ -357,56 +390,85 @@ func _build_ui() -> void:
 		_inv_buttons.append(btn)
 
 	_detail_name = Label.new()
-	_detail_name.custom_minimum_size = Vector2(INV_CONTENT_WIDTH, 11)
+	_detail_name.custom_minimum_size = Vector2(188, 0)
 	_detail_name.clip_text = true
+	_detail_name.visible = false
 	_detail_name.add_theme_font_size_override("font_size", 9)
 	_detail_name.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55, 1.0))
-	_backpack_section.add_child(_detail_name)
+	right_inv_col.add_child(_detail_name)
 
 	_detail_desc = Label.new()
-	_detail_desc.custom_minimum_size = Vector2(INV_CONTENT_WIDTH, 22)
+	_detail_desc.custom_minimum_size = Vector2(188, 0)
 	_detail_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_desc.visible = false
 	_detail_desc.add_theme_font_size_override("font_size", 7)
 	_detail_desc.add_theme_color_override("font_color", Color(0.92, 0.89, 0.86, 1.0))
-	_backpack_section.add_child(_detail_desc)
+	right_inv_col.add_child(_detail_desc)
 
-	# Section 2: Você (Mãos, Armaduras, Acessórios e Slot de Mochila)
-	_character_section = CharacterTabScript.new()
-	_character_section.setup(INV_CONTENT_WIDTH)
-	_character_section.visible = false
-	inv_vbox.add_child(_character_section)
+	# Drop bar with quantity slider
+	_drop_bar = HBoxContainer.new()
+	_drop_bar.add_theme_constant_override("separation", 5)
+	_drop_bar.visible = false
+	right_inv_col.add_child(_drop_bar)
 
-	# Section 3: Crafting (Lista de receitas e requisitos)
+	_drop_slider = HSlider.new()
+	_drop_slider.min_value = 1
+	_drop_slider.max_value = 1
+	_drop_slider.step = 1
+	_drop_slider.value = 1
+	_drop_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_drop_slider.value_changed.connect(func(v: float) -> void:
+		if _drop_qty_lbl:
+			_drop_qty_lbl.text = str(int(round(v)))
+	)
+	_drop_bar.add_child(_drop_slider)
+
+	_drop_qty_lbl = Label.new()
+	_drop_qty_lbl.text = "1"
+	_drop_qty_lbl.custom_minimum_size = Vector2(18, 0)
+	_drop_qty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_drop_qty_lbl.add_theme_font_size_override("font_size", 8)
+	_drop_qty_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72, 1.0))
+	_drop_bar.add_child(_drop_qty_lbl)
+
+	_drop_btn = SettingsPanels.make_button("Dropar", func() -> void:
+		drop_selected_item()
+	, 50.0, 16.0, 7)
+	_drop_btn.focus_mode = Control.FOCUS_NONE
+	_drop_bar.add_child(_drop_btn)
+
+	# Section 2: Crafting (Lista de receitas e requisitos)
 	_crafting_section = CraftingTabScript.new()
-	_crafting_section.setup(INV_CONTENT_WIDTH)
+	_crafting_section.setup(CRAFTING_CONTENT_WIDTH)
+	_crafting_section.layout_changed.connect(_fit_inventory_panel)
 	_crafting_section.visible = false
-	inv_vbox.add_child(_crafting_section)
+	_inv_vbox.add_child(_crafting_section)
 
-	# Section 4: Itens Importantes (Cartas, Chaves, Relíquias)
+	# Section 3: Itens Importantes (Cartas, Chaves, Relíquias)
 	_important_section = VBoxContainer.new()
 	_important_section.add_theme_constant_override("separation", 4)
 	_important_section.visible = false
-	inv_vbox.add_child(_important_section)
+	_inv_vbox.add_child(_important_section)
 
 	_imp_summary_lbl = Label.new()
 	_imp_summary_lbl.add_theme_font_size_override("font_size", 7)
 	_imp_summary_lbl.add_theme_color_override("font_color", Color(0.88, 0.80, 0.68, 0.95))
 	_important_section.add_child(_imp_summary_lbl)
 
-	var imp_scroll := ScrollContainer.new()
-	imp_scroll.custom_minimum_size = Vector2(INV_CONTENT_WIDTH, 102)
-	imp_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	imp_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	_important_section.add_child(imp_scroll)
+	_imp_scroll = ScrollContainer.new()
+	_imp_scroll.custom_minimum_size = Vector2(IMPORTANT_CONTENT_WIDTH, IMPORTANT_EMPTY_SCROLL_HEIGHT)
+	_imp_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_imp_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_important_section.add_child(_imp_scroll)
 
 	_imp_list = VBoxContainer.new()
-	_imp_list.custom_minimum_size = Vector2(INV_CONTENT_WIDTH - 8.0, 0)
+	_imp_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_imp_list.add_theme_constant_override("separation", 3)
-	imp_scroll.add_child(_imp_list)
+	_imp_scroll.add_child(_imp_list)
 
 	_imp_empty_lbl = Label.new()
 	_imp_empty_lbl.text = "Nenhum item importante guardado ainda.\nLeia as cartas pela clareira para guardá-las aqui."
-	_imp_empty_lbl.custom_minimum_size = Vector2(INV_CONTENT_WIDTH - 12.0, 64)
+	_imp_empty_lbl.custom_minimum_size = Vector2(IMPORTANT_CONTENT_WIDTH - 14.0, 24.0)
 	_imp_empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_imp_empty_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_imp_empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -414,19 +476,20 @@ func _build_ui() -> void:
 	_imp_empty_lbl.add_theme_color_override("font_color", Color(0.80, 0.75, 0.70, 0.88))
 	_imp_list.add_child(_imp_empty_lbl)
 
-	var imp_detail_box := PanelContainer.new()
+	_imp_detail_box = PanelContainer.new()
 	var imp_sb := StyleBoxFlat.new()
 	imp_sb.bg_color = Color(0.14, 0.10, 0.13, 0.88)
 	imp_sb.border_color = Color(0.49, 0.36, 0.38, 0.95)
 	imp_sb.set_border_width_all(1)
 	imp_sb.set_corner_radius_all(3)
 	imp_sb.set_content_margin_all(5)
-	imp_detail_box.add_theme_stylebox_override("panel", imp_sb)
-	_important_section.add_child(imp_detail_box)
+	_imp_detail_box.add_theme_stylebox_override("panel", imp_sb)
+	_imp_detail_box.visible = false
+	_important_section.add_child(_imp_detail_box)
 
 	var imp_detail_row := HBoxContainer.new()
 	imp_detail_row.add_theme_constant_override("separation", 6)
-	imp_detail_box.add_child(imp_detail_row)
+	_imp_detail_box.add_child(imp_detail_row)
 
 	var imp_detail_text := VBoxContainer.new()
 	imp_detail_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -440,7 +503,7 @@ func _build_ui() -> void:
 	imp_detail_text.add_child(_imp_detail_title)
 
 	_imp_detail_sub = Label.new()
-	_imp_detail_sub.custom_minimum_size = Vector2(126, 20)
+	_imp_detail_sub.custom_minimum_size = Vector2(IMPORTANT_CONTENT_WIDTH - 76.0, 0)
 	_imp_detail_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_imp_detail_sub.add_theme_font_size_override("font_size", 7)
 	_imp_detail_sub.add_theme_color_override("font_color", Color(0.90, 0.86, 0.80, 0.95))
@@ -451,11 +514,12 @@ func _build_ui() -> void:
 	_imp_reread_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	imp_detail_row.add_child(_imp_reread_btn)
 
-	# Section 3: Objetivos (Ativos / Concluídos / Todos)
+	# Section 4: Objetivos (Ativos / Concluídos / Todos)
 	_objectives_section = ObjectivesTabScript.new()
-	_objectives_section.setup(INV_CONTENT_WIDTH, _tab_active_style, _tab_idle_style)
+	_objectives_section.setup(OBJECTIVES_CONTENT_WIDTH, _tab_active_style, _tab_idle_style)
+	_objectives_section.layout_changed.connect(_fit_inventory_panel)
 	_objectives_section.visible = false
-	inv_vbox.add_child(_objectives_section)
+	_inv_vbox.add_child(_objectives_section)
 
 	_lore_locator = LocatorHudScript.new()
 	add_child(_lore_locator)
@@ -463,6 +527,11 @@ func _build_ui() -> void:
 	_letter_reader = ReaderModalScript.new()
 	_letter_reader.active_entry_changed.connect(_on_reader_entry_changed)
 	add_child(_letter_reader)
+
+	_chest_modal = ChestModalScript.new()
+	_chest_modal.opened.connect(func(_c: WorldChest) -> void: _sync_objective_hud_visibility())
+	_chest_modal.closed.connect(_sync_objective_hud_visibility)
+	add_child(_chest_modal)
 
 	_objective_hud = ObjHud.new()
 	_objective_hud.objectives_changed.connect(_refresh_objectives_tab)
@@ -490,6 +559,8 @@ func _on_pause_toggled(is_paused: bool) -> void:
 	if is_paused:
 		if _letter_reader and _letter_reader.is_open():
 			_letter_reader.close()
+		if _chest_modal and _chest_modal.is_open():
+			_chest_modal.close()
 		if _dev_music_panel and _dev_music_panel.visible:
 			_dev_music_panel.close_panel()
 	_sync_objective_hud_visibility()
@@ -498,7 +569,8 @@ func _on_pause_toggled(is_paused: bool) -> void:
 func _sync_objective_hud_visibility() -> void:
 	if _objective_hud:
 		var intro_active := _intro_sequence != null and _intro_sequence.is_active()
-		_objective_hud.set_externally_hidden(get_tree().paused or Inventory.is_inventory_open or intro_active)
+		var chest_open := _chest_modal != null and _chest_modal.is_open()
+		_objective_hud.set_externally_hidden(get_tree().paused or Inventory.is_inventory_open or intro_active or chest_open)
 
 
 func _make_tab_button(label_text: String, callback: Callable, width: float) -> Button:
@@ -518,7 +590,6 @@ func _make_tab_button(label_text: String, callback: Callable, width: float) -> B
 func _apply_tab_styles() -> void:
 	var tab_pairs := [
 		[_tab_backpack_btn, "backpack"],
-		[_tab_character_btn, "character"],
 		[_tab_crafting_btn, "crafting"],
 		[_tab_important_btn, "important"],
 		[_tab_objectives_btn, "objectives"],
@@ -555,12 +626,18 @@ func _refresh_important_items() -> void:
 
 	for child in _imp_list.get_children():
 		if child != _imp_empty_lbl:
+			_imp_list.remove_child(child)
 			child.queue_free()
 
 	_imp_empty_lbl.visible = items.is_empty()
 	if items.is_empty():
 		_selected_important_id = ""
+		if _imp_scroll:
+			_imp_scroll.custom_minimum_size = Vector2(IMPORTANT_CONTENT_WIDTH, IMPORTANT_EMPTY_SCROLL_HEIGHT)
+		if _imp_detail_box:
+			_imp_detail_box.visible = false
 		_update_important_detail(null)
+		_fit_inventory_panel()
 		return
 
 	var has_selected := false
@@ -575,7 +652,13 @@ func _refresh_important_items() -> void:
 		var row_btn := _create_important_row(item)
 		_imp_list.add_child(row_btn)
 
+	if _imp_scroll:
+		var desired_h := clampf(float(items.size()) * 23.0 + 4.0, 26.0, IMPORTANT_MAX_SCROLL_HEIGHT)
+		_imp_scroll.custom_minimum_size = Vector2(IMPORTANT_CONTENT_WIDTH, desired_h)
+	if _imp_detail_box:
+		_imp_detail_box.visible = true
 	_update_important_detail(Inventory.get_important_item(_selected_important_id))
+	_fit_inventory_panel()
 
 
 func _create_important_row(entry: Dictionary) -> Button:
@@ -584,7 +667,8 @@ func _create_important_row(entry: Dictionary) -> Button:
 	var is_readable := bool(entry.get("readable", false))
 
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(INV_CONTENT_WIDTH - 10.0, 20.0)
+	btn.custom_minimum_size = Vector2(0.0, 20.0)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.focus_mode = Control.FOCUS_NONE
 	var sb := _style_selected if is_sel else _style_normal
 	btn.add_theme_stylebox_override("normal", sb)
@@ -710,7 +794,9 @@ func _make_panel(bg: Color, border: Color) -> PanelContainer:
 func _create_slot_button(slot_index: int, is_hotbar: bool) -> InventorySlotButton:
 	var btn := InventorySlotButton.new()
 	btn.slot_index = slot_index
+	btn.slot_kind = "inventory"
 	btn.on_drop_callback = _on_slot_dropped
+	btn.on_rich_drop_callback = _on_rich_slot_drop
 	btn.custom_minimum_size = HOTBAR_SLOT_SIZE if is_hotbar else SLOT_SIZE
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.pressed.connect(_on_slot_pressed.bind(slot_index, is_hotbar))
@@ -755,8 +841,103 @@ func _on_slot_dropped(from_index: int, to_index: int) -> void:
 	_move_source_index = -1
 	Inventory.move_or_swap_slot(from_index, to_index)
 	AudioManager.play_sfx("inv_move")
-	_update_detail_text(to_index)
+	select_drop_slot(to_index)
 	_refresh_all()
+
+
+func _on_rich_slot_drop(src: Dictionary, dst: Dictionary) -> void:
+	var src_kind := String(src.get("source_kind", "inventory"))
+	var dst_kind := String(dst.get("target_kind", "inventory"))
+	_move_source_index = -1
+
+	if src_kind == "inventory" and dst_kind == "inventory":
+		var from_idx := int(src.get("from_index", -1))
+		var to_idx := int(dst.get("to_index", -1))
+		Inventory.move_or_swap_slot(from_idx, to_idx)
+		AudioManager.play_sfx("inv_move")
+		select_drop_slot(to_idx)
+	elif src_kind == "inventory" and dst_kind == "equipment":
+		var from_idx := int(src.get("from_index", -1))
+		var to_key := String(dst.get("to_key", ""))
+		var res := Inventory.equip_from_inventory_slot(from_idx, to_key)
+		if bool(res.get("ok", false)):
+			if _character_section:
+				_character_section.clear_feedback()
+			AudioManager.play_sfx("inv_open", 0.06, -3.0)
+		else:
+			if _character_section:
+				_character_section.show_feedback(String(res.get("reason", "")), true)
+			AudioManager.play_sfx("clink_immune", 0.08, -5.0)
+	elif src_kind == "equipment" and dst_kind == "inventory":
+		var from_key := String(src.get("from_key", ""))
+		var to_idx := int(dst.get("to_index", -1))
+		var res := Inventory.unequip_to_inventory_slot(from_key, to_idx)
+		if bool(res.get("ok", false)):
+			if _character_section:
+				_character_section.clear_feedback()
+			AudioManager.play_sfx("inv_open", 0.06, -3.0)
+			select_drop_slot(to_idx)
+		else:
+			if _character_section:
+				_character_section.show_feedback(String(res.get("reason", "")), true)
+			AudioManager.play_sfx("clink_immune", 0.08, -5.0)
+	_refresh_all()
+
+
+func select_drop_slot(slot_index: int) -> void:
+	_selected_drop_slot = clampi(slot_index, 0, maxi(0, Inventory.get_active_slot_count() - 1))
+	_update_detail_text(_selected_drop_slot)
+	_sync_drop_bar()
+
+
+func drop_selected_item(qty_override: int = -1) -> Dictionary:
+	var slot := Inventory.get_slot(_selected_drop_slot)
+	if slot.is_empty():
+		return {"ok": false, "item_id": "", "amount": 0}
+	var qty := qty_override if qty_override > 0 else int(round(_drop_slider.value))
+	var res := Inventory.drop_from_slot(_selected_drop_slot, qty)
+	if bool(res.get("ok", false)):
+		AudioManager.play_sfx("inv_move", 0.10, -2.0)
+	_move_source_index = -1
+	_refresh_all()
+	return res
+
+
+func _on_item_dropped(item_id: String, amount: int) -> void:
+	var tree := get_tree()
+	if tree == null or amount <= 0:
+		return
+	var player := tree.get_first_node_in_group("player") as Node2D
+	if player == null or not is_instance_valid(player):
+		return
+	var container := player.get_parent().get_node_or_null("WorldObjects") as Node2D
+	if container == null:
+		container = player.get_parent() as Node2D
+	if container == null:
+		return
+
+	var pickup := PICKUP_SCENE.instantiate()
+	pickup.global_position = player.global_position + Vector2(randf_range(-3.0, 3.0), 4.0)
+	var toss_dir := Vector2(randf_range(-0.45, 0.45), 1.0).normalized()
+	pickup.setup(item_id, amount, toss_dir, 1.15)
+	container.call_deferred("add_child", pickup)
+
+
+func _sync_drop_bar() -> void:
+	if _drop_bar == null or _drop_slider == null or _drop_qty_lbl == null:
+		return
+	var slot := Inventory.get_slot(_selected_drop_slot)
+	if slot.is_empty():
+		_drop_bar.visible = false
+		return
+	var count := maxi(1, int(slot.get("count", 1)))
+	_drop_bar.visible = true
+	_drop_slider.min_value = 1
+	_drop_slider.max_value = count
+	_drop_slider.editable = count > 1
+	var clamped_val := clampi(int(round(_drop_slider.value)), 1, count)
+	_drop_slider.set_value_no_signal(clamped_val)
+	_drop_qty_lbl.text = str(clamped_val)
 
 
 func _on_slot_pressed(slot_index: int, is_hotbar: bool) -> void:
@@ -769,13 +950,17 @@ func _on_slot_pressed(slot_index: int, is_hotbar: bool) -> void:
 		if not Inventory.get_slot(slot_index).is_empty():
 			_move_source_index = slot_index
 			AudioManager.play_sfx("inv_move", 0.05, -4.0)
-			_update_detail_text(slot_index)
+			select_drop_slot(slot_index)
 	else:
 		var target := slot_index
-		Inventory.move_or_swap_slot(_move_source_index, target)
-		AudioManager.play_sfx("inv_move")
-		_move_source_index = -1
-		_update_detail_text(target)
+		if target == _move_source_index:
+			_move_source_index = -1
+			select_drop_slot(target)
+		else:
+			Inventory.move_or_swap_slot(_move_source_index, target)
+			AudioManager.play_sfx("inv_move")
+			_move_source_index = -1
+			select_drop_slot(target)
 
 	if is_hotbar:
 		Inventory.select_hotbar_slot(slot_index)
@@ -786,7 +971,9 @@ func _on_slot_hovered(slot_index: int) -> void:
 	_update_detail_text(slot_index)
 
 
-func _on_selected_changed(_slot_index: int) -> void:
+func _on_selected_changed(slot_index: int) -> void:
+	if not Inventory.is_inventory_open:
+		_selected_drop_slot = slot_index
 	_refresh_all()
 
 
@@ -798,21 +985,21 @@ func _on_inventory_toggled(is_open: bool) -> void:
 	if is_open:
 		if _dev_music_panel and _dev_music_panel.visible:
 			_dev_music_panel.close_panel()
+		if _character_section:
+			_character_section.clear_feedback()
+		select_drop_slot(Inventory.selected_hotbar_index)
 		if _active_tab == "important":
 			_refresh_important_items()
 		elif _active_tab == "objectives":
 			_refresh_objectives_tab()
-		elif _active_tab == "character" and _character_section:
-			_character_section.refresh()
 		elif _active_tab == "crafting" and _crafting_section:
 			_crafting_section.refresh()
-		else:
-			_update_detail_text(Inventory.selected_hotbar_index)
 	else:
 		if _letter_reader and _letter_reader.is_open():
 			_letter_reader.close()
 	_sync_objective_hud_visibility()
 	_refresh_all()
+	_fit_inventory_panel()
 
 
 func _refresh_all() -> void:
@@ -824,21 +1011,17 @@ func _refresh_all() -> void:
 		var slot_btn := _inv_buttons[i]
 		slot_btn.visible = (i < active_limit)
 		if slot_btn.visible:
-			_update_slot_button(slot_btn, i, i == Inventory.selected_hotbar_index, i == _move_source_index)
-
-	if _backpack_hint_lbl:
-		if Inventory.has_backpack_equipped():
-			_backpack_hint_lbl.text = "Mochila equipada — 3 fileiras (18 slots)"
-		else:
-			_backpack_hint_lbl.text = "Sem mochila equipada — apenas 1 fileira (6 slots)"
+			_update_slot_button(slot_btn, i, i == _selected_drop_slot, i == _move_source_index)
 
 	var equipped := Inventory.get_equipped_item()
 	_equipped_label.text = equipped.display_name if equipped else "Mão livre"
 
+	_sync_drop_bar()
 	if _character_section:
 		_character_section.refresh()
 	if _crafting_section:
 		_crafting_section.refresh()
+	_fit_inventory_panel()
 
 
 func _update_slot_button(btn: InventorySlotButton, slot_index: int, is_selected: bool, is_move_source: bool) -> void:
@@ -867,14 +1050,23 @@ func _update_detail_text(slot_index: int) -> void:
 		var moving_data := Inventory.get_item_data(moving_slot.get("item_id", ""))
 		_detail_name.text = "Movendo: %s" % (moving_data.display_name if moving_data else "")
 		_detail_desc.text = "Clique no slot de destino (ou arraste) para soltar."
+		_detail_name.visible = true
+		_detail_desc.visible = true
+		_fit_inventory_panel()
 		return
 
 	var slot := Inventory.get_slot(slot_index)
 	if slot.is_empty():
-		_detail_name.text = "Slot vazio"
-		_detail_desc.text = "Arraste ou clique em um item para mover."
+		_detail_name.text = ""
+		_detail_desc.text = ""
+		_detail_name.visible = false
+		_detail_desc.visible = false
+		_fit_inventory_panel()
 		return
 	var data := Inventory.get_item_data(slot.get("item_id", ""))
 	if data:
 		_detail_name.text = data.display_name
 		_detail_desc.text = data.description
+		_detail_name.visible = not _detail_name.text.is_empty()
+		_detail_desc.visible = not _detail_desc.text.is_empty()
+		_fit_inventory_panel()

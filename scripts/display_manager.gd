@@ -1,6 +1,6 @@
 extends Node
 ## Autoload managing display modes (Resizable Window, Borderless Fullscreen, Exclusive Fullscreen),
-## custom/preset window sizes, centering, shortcuts, and persistence in user://display_settings.cfg.
+## preset window sizes, centering, shortcuts, and persistence in user://display_settings.cfg.
 
 signal settings_changed
 
@@ -27,7 +27,7 @@ const PRESET_SIZES := [
 ]
 
 const MODE_OPTIONS := [
-	{"id": DisplayMode.WINDOWED, "label": "Janela (Redimensionável)"},
+	{"id": DisplayMode.WINDOWED, "label": "Janela"},
 	{"id": DisplayMode.BORDERLESS_FULLSCREEN, "label": "Janela em Tela Cheia"},
 	{"id": DisplayMode.EXCLUSIVE_FULLSCREEN, "label": "Tela Cheia"},
 ]
@@ -84,17 +84,7 @@ func get_mode_label(mode_id: int = mode) -> String:
 	for opt in MODE_OPTIONS:
 		if int(opt["id"]) == mode_id:
 			return String(opt["label"])
-	return "Janela (Redimensionável)"
-
-
-func get_mode_description(mode_id: int = mode) -> String:
-	match mode_id:
-		DisplayMode.BORDERLESS_FULLSCREEN:
-			return "Ocupa toda a tela sem bordas (Alt+Tab rápido)."
-		DisplayMode.EXCLUSIVE_FULLSCREEN:
-			return "Tela cheia exclusiva do monitor (F11 ou Alt+Enter alterna)."
-		_:
-			return "Arraste as bordas da janela ou escolha um tamanho abaixo."
+	return "Janela"
 
 
 func get_max_window_size() -> Vector2i:
@@ -145,10 +135,6 @@ func set_window_size(new_size: Vector2i, switch_to_windowed: bool = true) -> voi
 	if switch_to_windowed:
 		mode = DisplayMode.WINDOWED
 	apply_display_settings(true)
-
-
-func adjust_window_size(delta_x: int, delta_y: int) -> void:
-	set_window_size(Vector2i(window_size.x + delta_x, window_size.y + delta_y), true)
 
 
 func fit_window_to_screen() -> void:

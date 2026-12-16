@@ -21,7 +21,7 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 - Player de música com 10 faixas, modos de reprodução, normalização de volume e painel de sons
 - Sons ambientes e efeitos sonoros com controle anti-empilhamento
 - Menu principal, pausa, controles, créditos e configurações de música/sons e vídeo/tela
-- Três modos de exibição (**Janela Redimensionável**, **Janela em Tela Cheia** e **Tela Cheia**) com seleção de tamanhos predefinidos, redimensionamento personalizado e persistência
+- Três modos de exibição (**Janela**, **Janela em Tela Cheia** e **Tela Cheia**) com seleção de tamanhos predefinidos e persistência
 - Escalonamento responsivo (`expand`, mínimo `640×360`) e exportação para Windows
 - Suíte automatizada de testes headless (`tests/run_tests.gd`)
 

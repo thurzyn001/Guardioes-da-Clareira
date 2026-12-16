@@ -217,8 +217,18 @@ func _test_main_menu_and_resolutions() -> void:
 	_display.set_window_size(Vector2i(320, 180), true)
 	_assert_eq(_display.window_size, Vector2i(640, 360), "Window size clamps cleanly to minimum 640x360")
 	_display.set_window_size(Vector2i(960, 540), true)
-	_display.adjust_window_size(100, 10)
-	_assert_eq(_display.window_size, Vector2i(1060, 550), "Custom window resize step updates width & height")
+	_assert_eq(_display.window_size, Vector2i(960, 540), "Preset window size updates width & height")
+	_assert_eq(_display.get_mode_label(_display.DisplayMode.WINDOWED), "Janela", "Windowed display mode label is simply Janela")
+	var removed_texts := ["-100", "-10", "+10", "+100", "Tamanho Personalizado:", "Janela (Redimensionável)", "✓ Janela (Redimensionável)", "Ocupa toda a tela sem bordas (Alt+Tab rápido).", "Tela cheia exclusiva do monitor (F11 ou Alt+Enter alterna).", "Arraste as bordas da janela ou escolha um tamanho abaixo."]
+	var stack: Array[Node] = [menu._display_panel]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is Button:
+			_assert_true(not removed_texts.has((n as Button).text), "Display panel removed custom button: %s" % (n as Button).text)
+		elif n is Label:
+			_assert_true(not removed_texts.has((n as Label).text), "Display panel removed custom/description label: %s" % (n as Label).text)
+		for child in n.get_children():
+			stack.append(child)
 	_display.set_display_mode(_display.DisplayMode.BORDERLESS_FULLSCREEN)
 	_assert_eq(_display.mode, _display.DisplayMode.BORDERLESS_FULLSCREEN, "DisplayManager switches to BORDERLESS_FULLSCREEN")
 	_display.toggle_fullscreen_shortcut()

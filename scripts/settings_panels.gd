@@ -349,13 +349,6 @@ static func create_display_panel(on_back: Callable) -> PanelContainer:
 		list_vbox.add_child(btn)
 		mode_buttons[mode_id] = btn
 
-	var mode_desc_lbl := Label.new()
-	mode_desc_lbl.custom_minimum_size = Vector2(list_w, 0)
-	mode_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mode_desc_lbl.add_theme_font_size_override("font_size", 7)
-	mode_desc_lbl.add_theme_color_override("font_color", Color(0.88, 0.84, 0.78, 0.95))
-	list_vbox.add_child(mode_desc_lbl)
-
 	list_vbox.add_child(HSeparator.new())
 
 	var res_lbl := Label.new()
@@ -387,15 +380,6 @@ static func create_display_panel(on_back: Callable) -> PanelContainer:
 
 	list_vbox.add_child(HSeparator.new())
 
-	var custom_hdr := Label.new()
-	custom_hdr.text = "Tamanho Personalizado:"
-	custom_hdr.add_theme_font_size_override("font_size", 8)
-	custom_hdr.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
-	list_vbox.add_child(custom_hdr)
-
-	var w_val_lbl := _add_dimension_stepper(list_vbox, "Largura:", true)
-	var h_val_lbl := _add_dimension_stepper(list_vbox, "Altura:", false)
-
 	var util_row := HBoxContainer.new()
 	util_row.add_theme_constant_override("separation", 4)
 	list_vbox.add_child(util_row)
@@ -414,11 +398,8 @@ static func create_display_panel(on_back: Callable) -> PanelContainer:
 			btn.text = ("✓ " + String(opt["label"])) if active else String(opt["label"])
 			btn.add_theme_stylebox_override("normal", styles["active"] if active else styles["normal"])
 
-		mode_desc_lbl.text = DisplayManager.get_mode_description()
 		var cur_res: Vector2i = DisplayManager.get_current_resolution()
 		res_lbl.text = "Resolução atual: %d × %d" % [cur_res.x, cur_res.y]
-		w_val_lbl.text = str(DisplayManager.window_size.x)
-		h_val_lbl.text = str(DisplayManager.window_size.y)
 
 		for entry in preset_buttons:
 			var p_btn: Button = entry["button"]
@@ -437,36 +418,6 @@ static func create_display_panel(on_back: Callable) -> PanelContainer:
 	outer_vbox.add_child(back_center)
 	back_center.add_child(make_button("Voltar", on_back, 120.0, 18.0, 9))
 	return panel
-
-
-static func _add_dimension_stepper(parent: VBoxContainer, axis_label: String, is_width: bool) -> Label:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 3)
-	parent.add_child(row)
-
-	var axis_lbl := Label.new()
-	axis_lbl.text = axis_label
-	axis_lbl.custom_minimum_size = Vector2(42, 0)
-	axis_lbl.add_theme_font_size_override("font_size", 7)
-	axis_lbl.add_theme_color_override("font_color", Color(0.94, 0.90, 0.85, 1.0))
-	row.add_child(axis_lbl)
-
-	var apply_delta := func(delta: int) -> void:
-		DisplayManager.adjust_window_size(delta if is_width else 0, 0 if is_width else delta)
-
-	row.add_child(make_button("-100", func() -> void: apply_delta.call(-100), 26.0, 15.0, 7))
-	row.add_child(make_button("-10", func() -> void: apply_delta.call(-10), 24.0, 15.0, 7))
-
-	var val_lbl := Label.new()
-	val_lbl.custom_minimum_size = Vector2(40, 0)
-	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	val_lbl.add_theme_font_size_override("font_size", 8)
-	val_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.82, 1.0))
-	row.add_child(val_lbl)
-
-	row.add_child(make_button("+10", func() -> void: apply_delta.call(10), 24.0, 15.0, 7))
-	row.add_child(make_button("+100", func() -> void: apply_delta.call(100), 26.0, 15.0, 7))
-	return val_lbl
 
 
 static func create_controls_panel(on_back: Callable) -> PanelContainer:

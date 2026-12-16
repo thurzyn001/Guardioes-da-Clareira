@@ -151,7 +151,7 @@ Grande parte da UI é construída por código, não montada visualmente nas cena
 - `scripts/lore_reader_modal.gd`: modal compartilhado de leitura/releitura em pergaminho (`LoreReaderModal`)
 - `scripts/lore_locator_hud.gd`: setas de localização por proximidade para cartas não lidas (`LoreLocatorHud`)
 - `scripts/pause_menu_controller.gd`: menu de pausa e subpainéis (`Música e Sons`, `Vídeo e Tela`, `Controles`, `Créditos`)
-- `scripts/display_manager.gd`: autoload de vídeo/tela (`Janela Redimensionável`, `Janela em Tela Cheia` e `Tela Cheia`), tamanhos predefinidos, ajuste fino de resolução, atalho `F11` / `Alt+Enter` e persistência
+- `scripts/display_manager.gd`: autoload de vídeo/tela (`Janela`, `Janela em Tela Cheia` e `Tela Cheia`), tamanhos predefinidos, atalho `F11` / `Alt+Enter` e persistência
 - `scripts/objective_hud.gd`: checklist inicial *Primeiros Passos* no canto superior esquerdo
 - `scripts/settings_panels.gd`: fábricas compartilhadas de painéis, botões, controles de áudio, vídeo/tela, controles e créditos
 - `scripts/dev_music_panel.gd`: painel rápido de música

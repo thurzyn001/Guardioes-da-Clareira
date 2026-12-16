@@ -24,6 +24,8 @@ flowchart TD
     Menu --> Audio
     UI --> Display["Autoload DisplayManager<br/>display_manager.gd"]
     Menu --> Display
+    Menu --> Save["Autoload SaveManager<br/>save_manager.gd + SaveSlotsPanel"]
+    UI --> Save
     Ambience --> Critters["Bird e Critters"]
     Spawner --> Lore["LoreSign (Cartas)<br/>lore_sign.gd + LoreLetterCatalog"]
 ```
@@ -31,10 +33,10 @@ flowchart TD
 ## Fluxo de inicialização
 
 1. `project.godot` define `scenes/main_menu.tscn` como cena inicial.
-2. Os autoloads `Inventory`, `AudioManager` e `DisplayManager` são carregados antes das cenas.
-3. `main_menu.gd` monta o menu e os painéis de música/sons e controles.
-4. Ao iniciar, o menu troca para `scenes/main.tscn`.
-5. A cena principal instancia o jogador, a UI de inventário e o cursor, e cria os nós de mundo, floresta e ambiente.
+2. Os autoloads `Inventory`, `AudioManager`, `DisplayManager` e `SaveManager` são carregados antes das cenas.
+3. `main_menu.gd` monta o menu compacto (**Novo Jogo**, **Continuar** contextual quando há saves, **Opções** e **Sair**), o painel de saves (`SaveSlotsPanel`) e o painel unificado em abas (`SettingsTabbedPanel` com **Áudio**, **Vídeo**, **Controles** e **Créditos**).
+4. Ao criar um novo save ou continuar um existente, o menu prepara o estado no `SaveManager` e troca para `scenes/main.tscn`.
+5. A cena principal instancia o jogador, a UI de inventário e o cursor, cria ou restaura os nós de mundo via `SaveManager`, e pula o `IntroSequence` automaticamente quando o save já concluiu a introdução.
 
 ## Cena principal
 

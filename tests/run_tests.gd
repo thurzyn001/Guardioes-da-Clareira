@@ -5,6 +5,8 @@ extends SceneTree
 var _inv: Node
 var _display: Node
 var _audio: Node
+var _save: Node
+var _orig_saves_dir: String = "user://saves"
 var _failures: Array[String] = []
 var _checks_run: int = 0
 
@@ -13,7 +15,28 @@ func _initialize() -> void:
 	_inv = root.get_node("Inventory")
 	_display = root.get_node("DisplayManager")
 	_audio = root.get_node("AudioManager")
+	_save = root.get_node("SaveManager")
+	_orig_saves_dir = _save.saves_dir
+	_save.saves_dir = "res://.godot/test_saves_suite"
+	_cleanup_test_saves_dir()
 	_run_all.call_deferred()
+
+
+func _cleanup_test_saves_dir() -> void:
+	if _save == null:
+		return
+	_save.clear_active_session()
+	var gdir := ProjectSettings.globalize_path(_save.saves_dir)
+	var dir := DirAccess.open(gdir)
+	if dir:
+		dir.list_dir_begin()
+		var fname := dir.get_next()
+		while not fname.is_empty():
+			if not dir.current_is_dir():
+				DirAccess.remove_absolute(gdir.rstrip("/\\") + "/" + fname)
+			fname = dir.get_next()
+		dir.list_dir_end()
+		DirAccess.remove_absolute(gdir)
 
 
 func _assert_true(cond: bool, msg: String) -> void:
@@ -40,6 +63,10 @@ func _run_all() -> void:
 	await _test_future_letter_anchor_extensibility()
 	await _test_lore_reader_and_locator()
 	await _test_full_e2e_gameplay_flow()
+	await _test_save_system_and_persistence()
+
+	_cleanup_test_saves_dir()
+	_save.saves_dir = _orig_saves_dir
 
 	print("Total checks: %d | Failures: %d" % [_checks_run, _failures.size()])
 	if _failures.is_empty():
@@ -262,13 +289,14 @@ func _test_main_menu_and_resolutions() -> void:
 	await process_frame
 
 	_assert_true(menu._main_card.visible, "Main menu card visible initially")
-	_assert_true(not menu._credits_panel.visible, "Credits panel hidden initially")
-	menu._show_panel(menu._credits_panel)
-	_assert_true(menu._credits_panel.visible and not menu._main_card.visible, "Credits panel opens cleanly")
-	menu._show_panel(menu._controls_panel)
-	_assert_true(menu._controls_panel.visible, "Controls panel opens cleanly")
-	menu._show_panel(menu._sound_panel)
-	_assert_true(menu._sound_panel.visible, "Sound panel opens cleanly")
+	_assert_true(not menu._continue_button.visible, "MainMenu hides Continuar when no saves exist")
+	_assert_eq(menu._new_game_button.text, "Novo Jogo", "MainMenu displays Novo Jogo when no saves exist")
+	_assert_true(not menu._options_panel.visible, "Options tabbed panel hidden initially")
+
+	menu._show_panel(menu._options_panel)
+	_assert_true(menu._options_panel.visible and not menu._main_card.visible, "Options tabbed panel opens cleanly")
+	_assert_eq(menu._options_panel.get_active_tab(), "audio", "Options panel defaults to Audio tab")
+	_assert_true(menu._options_panel._audio_section.visible and not menu._options_panel._video_section.visible, "Audio tab content visible exclusively")
 	_assert_true(_audio != null, "AudioManager autoload present")
 	_assert_true(_audio.CHANNEL_ORDER.has("fauna") and not _audio.CHANNEL_ORDER.has("birds"), "Audio catalog uses fauna channel instead of birds")
 	_assert_eq(_audio.get_channel_label("fauna"), "Fauna", "Fauna channel label is Fauna")
@@ -276,7 +304,7 @@ func _test_main_menu_and_resolutions() -> void:
 	_assert_eq(_audio._sfx_entries["bird_1"]["bus"], &"Fauna", "Bird SFX routes to Fauna bus")
 	var has_fauna_lbl := false
 	var has_birds_lbl := false
-	var sound_stack: Array[Node] = [menu._sound_panel]
+	var sound_stack: Array[Node] = [menu._options_panel._audio_section]
 	while not sound_stack.is_empty():
 		var sn: Node = sound_stack.pop_back()
 		if sn is Label:
@@ -287,7 +315,7 @@ func _test_main_menu_and_resolutions() -> void:
 				has_birds_lbl = true
 		for child in sn.get_children():
 			sound_stack.append(child)
-	_assert_true(has_fauna_lbl and not has_birds_lbl, "Sound panel displays Fauna slider instead of Pássaros")
+	_assert_true(has_fauna_lbl and not has_birds_lbl, "Audio tab displays Fauna slider instead of Pássaros")
 	_audio.play_sfx("dust_off", 0.0, -40.0, &"Fauna")
 	var fauna_routed := false
 	var expected_dust_stream: Variant = _audio._sfx_entries["dust_off"]["stream"]
@@ -296,8 +324,17 @@ func _test_main_menu_and_resolutions() -> void:
 			fauna_routed = true
 			break
 	_assert_true(fauna_routed, "Critter SFX routes through Fauna bus via bus_override")
-	menu._show_panel(menu._display_panel)
-	_assert_true(menu._display_panel.visible, "Display panel opens cleanly")
+
+	menu._options_panel.set_tab("video")
+	_assert_true(menu._options_panel._video_section.visible and not menu._options_panel._audio_section.visible, "Video tab opens cleanly")
+	var audio_h: float = menu._options_panel.get_combined_minimum_size().y
+	menu._options_panel.set_tab("controls")
+	_assert_true(menu._options_panel._controls_section.visible, "Controls tab opens cleanly")
+	menu._options_panel.set_tab("credits")
+	_assert_true(menu._options_panel._credits_section.visible, "Credits tab opens cleanly")
+	var credits_h: float = menu._options_panel.get_combined_minimum_size().y
+	_assert_true(credits_h < audio_h, "Options panel adapts height down on Credits tab (%s < %s)" % [str(credits_h), str(audio_h)])
+	menu._options_panel.set_tab("video")
 
 	# Test DisplayManager modes, preset sizing, clamping, and F11/shortcut toggling
 	_assert_true(_display != null, "DisplayManager autoload present")
@@ -310,13 +347,13 @@ func _test_main_menu_and_resolutions() -> void:
 	_assert_eq(_display.window_size, Vector2i(960, 540), "Preset window size updates width & height")
 	_assert_eq(_display.get_mode_label(_display.DisplayMode.WINDOWED), "Janela", "Windowed display mode label is simply Janela")
 	var removed_texts := ["-100", "-10", "+10", "+100", "Tamanho Personalizado:", "Janela (Redimensionável)", "✓ Janela (Redimensionável)", "Ocupa toda a tela sem bordas (Alt+Tab rápido).", "Tela cheia exclusiva do monitor (F11 ou Alt+Enter alterna).", "Arraste as bordas da janela ou escolha um tamanho abaixo."]
-	var stack: Array[Node] = [menu._display_panel]
+	var stack: Array[Node] = [menu._options_panel._video_section]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		if n is Button:
-			_assert_true(not removed_texts.has((n as Button).text), "Display panel removed custom button: %s" % (n as Button).text)
+			_assert_true(not removed_texts.has((n as Button).text), "Video tab removed custom button: %s" % (n as Button).text)
 		elif n is Label:
-			_assert_true(not removed_texts.has((n as Label).text), "Display panel removed custom/description label: %s" % (n as Label).text)
+			_assert_true(not removed_texts.has((n as Label).text), "Video tab removed custom/description label: %s" % (n as Label).text)
 		for child in n.get_children():
 			stack.append(child)
 	_display.set_display_mode(_display.DisplayMode.BORDERLESS_FULLSCREEN)
@@ -333,9 +370,9 @@ func _test_main_menu_and_resolutions() -> void:
 	esc_ev.action = &"ui_cancel"
 	esc_ev.pressed = true
 	menu._unhandled_input(esc_ev)
-	_assert_true(menu._main_card.visible, "Esc from subpanel returns to main menu card")
+	_assert_true(menu._main_card.visible, "Esc from Options panel returns to main menu card")
 
-	var panels: Array[PanelContainer] = [menu._main_card, menu._sound_panel, menu._display_panel, menu._controls_panel, menu._credits_panel]
+	var panels: Array[PanelContainer] = [menu._main_card, menu._new_save_panel, menu._saves_panel, menu._options_panel]
 	for p in panels:
 		var min_sz := p.get_combined_minimum_size()
 		_assert_true(min_sz.x <= 460.0 and min_sz.y <= 258.0, "Panel %s fits within 480x270 base viewport (min=%s)" % [p.name, str(min_sz)])
@@ -1024,18 +1061,208 @@ func _test_full_e2e_gameplay_flow() -> void:
 
 	inv_ui._pause_controller.toggle_pause()
 	_assert_true(paused, "PauseMenuController pauses game")
-	inv_ui._pause_controller.show_subpanel(inv_ui._pause_controller._display_panel)
-	_assert_true(inv_ui._pause_controller._display_panel.visible, "In-game Pause Display panel opens")
+	inv_ui._pause_controller.show_subpanel(inv_ui._pause_controller._options_panel)
+	_assert_true(inv_ui._pause_controller._options_panel.visible, "In-game Pause unified Options panel opens")
+	inv_ui._pause_controller._options_panel.set_tab("video")
+	_assert_true(inv_ui._pause_controller._options_panel._video_section.visible, "In-game Pause Options switches to Video tab")
+	inv_ui._pause_controller._options_panel.set_tab("credits")
+	_assert_true(inv_ui._pause_controller._options_panel._credits_section.visible, "In-game Pause Options switches to Credits tab")
 	inv_ui._pause_controller.handle_cancel()
-	_assert_true(inv_ui._pause_controller._pause_panel.visible and paused, "Cancel from Pause Display subpanel returns to pause root")
-	inv_ui._pause_controller.show_subpanel(inv_ui._pause_controller._credits_panel)
-	_assert_true(inv_ui._pause_controller._credits_panel.visible, "In-game Pause Credits panel opens")
-	inv_ui._pause_controller.handle_cancel()
-	_assert_true(inv_ui._pause_controller._pause_panel.visible and paused, "Cancel from Pause subpanel returns to pause root")
+	_assert_true(inv_ui._pause_controller._pause_panel.visible and paused, "Cancel from Pause Options subpanel returns to pause root")
 	inv_ui._pause_controller.toggle_pause()
 	_assert_true(not paused, "PauseMenuController resumes game cleanly")
 
 	world.queue_free()
+	await process_frame
+	await process_frame
+
+
+func _test_save_system_and_persistence() -> void:
+	print("[8/8] Testing Save System & Persistence...")
+	_cleanup_test_saves_dir()
+	_assert_true(_save != null, "SaveManager autoload present")
+	_assert_true(not _save.has_any_saves(), "Test saves directory starts empty")
+
+	# 1. Create named and default saves, verify creation date/time metadata
+	var s1: Dictionary = _save.create_new_save("Clareira do Norte")
+	_assert_true(not s1.is_empty(), "Creates save with custom name")
+	_assert_eq(s1["name"], "Clareira do Norte", "Custom save name preserved")
+	_assert_true(not String(s1["created_at"]).is_empty(), "Save stores ISO creation timestamp")
+	_assert_true(String(s1["created_display"]).contains("/") and String(s1["created_display"]).contains(":"), "Save formats creation date and time (DD/MM/YYYY HH:MM)")
+
+	var s2: Dictionary = _save.create_new_save("   ")
+	_assert_eq(s2["name"], "Aventura 1", "Blank save name generates friendly default 'Aventura 1'")
+	var s3: Dictionary = _save.create_new_save("")
+	_assert_eq(s3["name"], "Aventura 2", "Second default save increments to 'Aventura 2'")
+	_assert_eq(_save.list_saves().size(), 3, "list_saves returns all 3 created saves")
+
+	# 2. Rename save preserving creation timestamp, and reject blank rename
+	var orig_created_at := String(s1["created_at"])
+	var orig_created_display := String(s1["created_display"])
+	_assert_true(not _save.rename_save(String(s1["id"]), "   "), "Rejects empty/whitespace rename")
+	_assert_true(_save.rename_save(String(s1["id"]), "Floresta Antiga"), "Renames existing save cleanly")
+	var s1_after: Dictionary = _save.get_save_meta(String(s1["id"]))
+	_assert_eq(s1_after["name"], "Floresta Antiga", "Renamed save reflects new name")
+	_assert_eq(s1_after["created_at"], orig_created_at, "Rename preserves ISO creation timestamp")
+	_assert_eq(s1_after["created_display"], orig_created_display, "Rename preserves formatted creation date/time")
+
+	# 3. Delete save and verify removal
+	_assert_true(_save.delete_save(String(s3["id"])), "Deletes save cleanly")
+	_assert_eq(_save.list_saves().size(), 2, "list_saves decreases after deletion")
+	_assert_true(_save.get_save_meta(String(s3["id"])).is_empty(), "Deleted save no longer exists on disk")
+
+	# 4. SaveSlotsPanel & MainMenu integration (Continue visibility, inline edit, inline delete, adaptive sizing)
+	var menu_scene: PackedScene = load("res://scenes/main_menu.tscn")
+	var menu := menu_scene.instantiate()
+	root.add_child(menu)
+	await process_frame
+
+	_assert_true(menu._continue_button.visible, "MainMenu shows Continuar button when saves exist")
+	_assert_eq(menu._new_game_button.text, "Novo Jogo", "MainMenu keeps Novo Jogo alongside Continuar when saves exist")
+	var main_sz_with_continue: Vector2 = menu._main_card.get_combined_minimum_size()
+	_assert_true(main_sz_with_continue.x <= 460.0 and main_sz_with_continue.y <= 258.0, "MainMenu card fits 480x270 with Continuar visible (min=%s)" % str(main_sz_with_continue))
+
+	menu._on_new_game_pressed()
+	_assert_true(menu._new_save_panel.visible and not menu._main_card.visible, "Novo Jogo opens compact New Save panel")
+	menu._on_continue_pressed()
+	await process_frame
+	var panel_h_2: float = menu._saves_panel.get_combined_minimum_size().y
+	_assert_true(menu._saves_panel.visible and menu._saves_panel.get_combined_minimum_size().x <= 460.0 and panel_h_2 <= 258.0, "Continuar opens SaveSlotsPanel fitting 480x270 with 2 saves")
+
+	# Inline rename via panel
+	menu._saves_panel._start_rename(String(s2["id"]))
+	_assert_true(menu._saves_panel.has_active_inline_edit(), "SaveSlotsPanel enters inline rename mode")
+	menu._saves_panel._commit_rename(String(s2["id"]), "Meu Refúgio")
+	_assert_eq(_save.get_save_meta(String(s2["id"]))["name"], "Meu Refúgio", "SaveSlotsPanel inline rename persists to SaveManager")
+	_assert_true(not menu._saves_panel.has_active_inline_edit(), "Inline rename exits cleanly after commit")
+
+	# Inline delete cancel via Esc, then confirm delete
+	menu._saves_panel._start_delete_confirm(String(s2["id"]))
+	_assert_true(menu._saves_panel.has_active_inline_edit(), "SaveSlotsPanel enters inline delete confirmation")
+	var esc_inline := InputEventAction.new()
+	esc_inline.action = &"ui_cancel"
+	esc_inline.pressed = true
+	menu._unhandled_input(esc_inline)
+	_assert_true(menu._saves_panel.visible and not menu._saves_panel.has_active_inline_edit(), "Esc cancels inline delete confirmation before closing panel")
+	menu._saves_panel._start_delete_confirm(String(s2["id"]))
+	menu._saves_panel._commit_delete(String(s2["id"]))
+	await process_frame
+	_assert_eq(_save.list_saves().size(), 1, "Inline delete confirmation removes save")
+	var panel_h_1: float = menu._saves_panel.get_combined_minimum_size().y
+	_assert_true(panel_h_1 < panel_h_2, "SaveSlotsPanel adapts height down when saves are deleted (%s < %s)" % [str(panel_h_1), str(panel_h_2)])
+
+	menu.queue_free()
+	await process_frame
+
+	# 5. Full gameplay round-trip save & reload test
+	_inv.reset_to_default()
+	var rt_meta: Dictionary = _save.create_new_save("Jornada Real")
+	var rt_id := String(rt_meta["id"])
+	var main_scene: PackedScene = load("res://scenes/main.tscn")
+	var world1 := main_scene.instantiate()
+	root.add_child(world1)
+	await process_frame
+	await process_frame
+
+	var p1 := world1.get_node("WorldObjects/Player")
+	var inv_ui1 := world1.get_node("InventoryUI")
+	var world_objs1 := world1.get_node("WorldObjects")
+	_assert_true(inv_ui1._intro_sequence.is_active(), "New save plays IntroSequence initially")
+	inv_ui1._intro_sequence.skip()
+	await process_frame
+
+	# Mutate gameplay state: position, stamina, backpack, off_hand stack, items, letter, placed chest + contents
+	p1.global_position = Vector2(92.0, -118.0)
+	p1._stamina_ctrl.current = 54.0
+	p1._anim.body_sector = 4
+	_inv.equip_backpack("watcher_backpack")
+	_inv.add_item("wood", 11)
+	_inv.add_item("stone", 7)
+	_inv.add_item("grass", 2)
+	_inv.add_item("sap", 1)
+	_inv.add_item("stick", 2)
+	_inv.select_hotbar_slot(1)
+	_inv.swap_hotbar_slot_with_offhand(1) # move stone(7) to off_hand
+
+	# Read one letter and remove starter backpack if present
+	var signs_before := get_nodes_in_group("lore_signs")
+	if not signs_before.is_empty():
+		var first_sign: Node = signs_before[0]
+		_inv.add_important_letter(String(first_sign.get("sign_id")), String(first_sign.get("header_text")), String(first_sign.get("lore_text")))
+		first_sign.set("has_been_read", true)
+		first_sign.queue_free()
+	for bp in get_nodes_in_group("starter_backpacks"):
+		bp.set("is_collected", true)
+		bp.queue_free()
+
+	# Place a WorldChest and store wood inside it
+	var chest_script: GDScript = load("res://scripts/world_chest.gd")
+	var chest1: Node2D = chest_script.new()
+	world_objs1.add_child(chest1)
+	chest1.global_position = Vector2(120.0, -118.0)
+	chest1.add_item("wood", 5)
+
+	inv_ui1._objective_hud.refresh()
+	await process_frame
+
+	p1._anim.body_sector = 4
+	p1._stamina_ctrl.current = 54.0
+	var saved_ok: bool = _save.save_current_game(world1)
+	_assert_true(saved_ok, "save_current_game persists full world/player/inventory/objectives snapshot")
+	var rt_meta_after: Dictionary = _save.get_save_meta(rt_id)
+	_assert_eq(rt_meta_after["created_at"], rt_meta["created_at"], "Saving game preserves original creation timestamp")
+	_assert_true(bool(rt_meta_after["intro_completed"]), "Save records intro_completed=true")
+	_assert_true(bool(rt_meta_after["has_world_state"]), "Save records has_world_state=true")
+
+	# Tear down first world and wipe runtime inventory
+	world1.queue_free()
+	await process_frame
+	await process_frame
+	_inv.reset_to_default()
+	_assert_eq(_inv.get_item_count("wood"), 0, "Inventory reset before reload check")
+
+	# Load the saved game into a brand new Main scene
+	_assert_true(_save.prepare_load_save(rt_id), "prepare_load_save loads saved JSON cleanly")
+	_assert_true(_save.should_skip_intro(), "Loaded save with intro_completed skips IntroSequence")
+	var world2 := main_scene.instantiate()
+	root.add_child(world2)
+	await process_frame
+	await process_frame
+	await process_frame
+
+	var p2 := world2.get_node("WorldObjects/Player")
+	var inv_ui2 := world2.get_node("InventoryUI")
+	_assert_true(not inv_ui2._intro_sequence.is_active(), "IntroSequence skipped cleanly when continuing saved game")
+	_assert_true(not p2.is_in_cutscene, "Player is immediately controllable on loaded save")
+	_assert_true(p2.global_position.distance_to(Vector2(92.0, -118.0)) < 0.5, "Player position restored accurately (%s)" % str(p2.global_position))
+	_assert_true(p2._stamina_ctrl.current >= 53.5 and p2._stamina_ctrl.current <= 56.5, "Player stamina restored accurately (actual=%s)" % str(p2._stamina_ctrl.current))
+	var saved_raw: Dictionary = _save.read_save_data(rt_id)
+	_assert_eq(int((saved_raw.get("player", {}) as Dictionary).get("body_sector", -1)), 4, "Player facing sector persisted in save JSON")
+	_assert_true(_inv.has_backpack_equipped(), "Equipped backpack restored on load")
+	_assert_eq(_inv.get_item_count("wood"), 11, "Inventory wood stack restored")
+	_assert_eq(_inv.get_equipment_item_id("off_hand"), "stone", "Off-hand item restored")
+	_assert_eq(_inv.get_equipment_item_count("off_hand"), 7, "Off-hand stack count restored")
+	_assert_eq(_inv.get_important_item_count("letter"), 1, "Collected letter in Importantes restored")
+
+	var restored_chests := get_nodes_in_group("world_chests")
+	_assert_eq(restored_chests.size(), 1, "Placed WorldChest restored in world")
+	if restored_chests.size() == 1:
+		var c2: Node = restored_chests[0]
+		_assert_true((c2 as Node2D).global_position.distance_to(Vector2(120.0, -118.0)) < 0.5, "WorldChest position restored")
+		_assert_eq(c2.slots[0].get("item_id", ""), "wood", "WorldChest stored item restored")
+		_assert_eq(int(c2.slots[0].get("count", 0)), 5, "WorldChest stored item count restored")
+
+	_assert_eq(get_nodes_in_group("starter_backpacks").size(), 0, "Collected StarterBackpack stays absent on load")
+	_assert_true(inv_ui2._objective_hud.has_objective("find_info"), "Objective progress restored on load")
+
+	# Pause menu manual Save button test
+	inv_ui2._pause_controller.toggle_pause()
+	_assert_true(inv_ui2._pause_controller._save_button != null, "PauseMenuController includes Salvar Jogo button")
+	inv_ui2._pause_controller._on_save_pressed()
+	_assert_eq(inv_ui2._pause_controller._save_button.text, "Salvo!", "Salvar Jogo button shows confirmation feedback")
+	inv_ui2._pause_controller.toggle_pause()
+
+	world2.queue_free()
 	await process_frame
 	await process_frame
 

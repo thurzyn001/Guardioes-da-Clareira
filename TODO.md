@@ -20,7 +20,8 @@ Prioridades:
 - [x] Aba **Crafting** (`CraftingCatalog`) com `Baú`, refinamento de `Gravetos` e `Tocha Simples` (marcada como WIP)
 - [x] Baús colocáveis (`WorldChest` + `ChestModal`) com grade verde de posicionamento válido (`PlacementGrid`) longe de muros, portão, paredes e recursos, e drop completo ao quebrar com o machado
 - [x] Mochilinha visível nas costas quando equipada e extensão sutil animada da capinha/cachecol (`PlayerBackVisuals`)
-- [x] Modos de exibição (`Janela`, `Janela em Tela Cheia`, `Tela Cheia`), canal de áudio `Fauna`, leitor em pergaminho (`LoreReaderModal`), setas de proximidade (`LoreLocatorHud`) e suíte automatizada com **862 checks headless** (`tests/run_tests.gd`)
+- [x] Sistema de Saves (`SaveManager` em `user://saves/*.json` + `SaveSlotsPanel`): criar saves com nome e data/hora de criação, continuar, editar nome, deletar com confirmação, salvar manualmente pela pausa e auto-salvar ao sair, persistindo jogador, inventário, equipamentos (`off_hand`, `backpack`), cartas, objetivos, recursos e baús colocados com seus itens
+- [x] Modos de exibição (`Janela`, `Janela em Tela Cheia`, `Tela Cheia`), canal de áudio `Fauna`, leitor em pergaminho (`LoreReaderModal`), setas de proximidade (`LoreLocatorHud`) e suíte automatizada de testes headless (`tests/run_tests.gd`)
 
 ---
 
@@ -54,9 +55,9 @@ Prioridades:
   - Remover o bloqueio `wip` da receita da **Tocha Simples** no `CraftingCatalog`.
   - Adicionar iluminação real (`PointLight2D` + `CanvasModulate`) funcionando tanto na **mão principal** quanto na **Mão Esquerda (`off_hand`)**, permitindo carregar luz na mão esquerda enquanto usa ferramentas na direita.
   - Liberar a travessia do portão norte quando o jogador estiver com fonte de luz acesa (substituindo o bloqueio atual de aviso).
-- [ ] **P1 — Implementar sistema de Save (`SaveManager` em `user://savegame.json`):**
-  - Persistir posição do jogador, stamina, slots do inventário, equipamentos (`off_hand`, `backpack`, etc.), cartas/itens importantes, objetivos concluídos, estado dos recursos e **baús colocados no mundo com seus itens**.
-  - Adicionar botão **Continuar** / **Novo Jogo** no Menu Principal e confirmação antes de sair com progresso não salvo.
+- [x] **P1 — Implementar sistema de Save (`SaveManager` em `user://saves/*.json`):**
+  - Persiste posição/direção/stamina do jogador, slots do inventário, equipamentos (`off_hand`, `backpack`, etc.), cartas/itens importantes, objetivos concluídos, estado de `IntroSequence`, recursos/cartas/mochila restantes e **baús colocados no mundo com seus itens**.
+  - Inclui tela de **Saves** (`SaveSlotsPanel`) com nome, data e hora de criação, **Continuar**, **Editar** nome, **Deletar** com confirmação, botão **Continuar** rápido no Menu Principal e **Salvar Jogo** + auto-save na Pausa.
 - [ ] **P1 — Progressão além do muro (*O Bosque Sem Sol*):** criar trilha norte, **Santuários Apagados** para reacender com resina/seiva, tensão ambiental com os **Espreitadores da Penumbra** (olhos amarelos reativos à luz e movimento) e mais cartas de lore.
 - [ ] **P1 — Expandir crafting e construções (`docs/GAME_DESIGN.md`):** implementar **Fogueira Aconchegante** (descanso rápido + save manual), **Lanterna de Vigia** (recarregável com seiva), **Poste de Lanterna** (expande zona segura usando `PlacementGrid`) e **Bancada de Pedra**.
 - [ ] **P2 — Dar conteúdo aos novos slots de equipamento no painel `Você`:** criar primeiros itens equipáveis de cabeça, peito, pernas, pés, face, colar e anéis (ex.: capa reforçada, amuleto de vigia, anel de coleta) com sprites e pequenos bônus.

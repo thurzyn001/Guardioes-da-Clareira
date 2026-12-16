@@ -213,27 +213,12 @@ static func add_music_mode_section(parent_vbox: VBoxContainer, owner_panel: Pane
 			on_refresh_extra.call()
 
 
-static func create_sound_panel(on_back: Callable) -> PanelContainer:
-	var panel := make_panel()
-	var list_w := 194.0
-
-	var outer_vbox := VBoxContainer.new()
-	outer_vbox.add_theme_constant_override("separation", 6)
-	panel.add_child(outer_vbox)
-
-	var title := Label.new()
-	title.text = "Música e Sons"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 11)
-	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
-	outer_vbox.add_child(title)
-
+static func build_sound_content(owner_node: Node, list_w: float = 248.0, scroll_h: float = 164.0) -> Control:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(212, 162)
+	scroll.custom_minimum_size = Vector2(list_w + 16.0, scroll_h)
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	outer_vbox.add_child(scroll)
 
 	var list_vbox := VBoxContainer.new()
 	list_vbox.custom_minimum_size = Vector2(list_w, 0)
@@ -256,12 +241,12 @@ static func create_sound_panel(on_back: Callable) -> PanelContainer:
 	ctrl_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	ctrl_row.add_theme_constant_override("separation", 3)
 	list_vbox.add_child(ctrl_row)
-	ctrl_row.add_child(make_button("|<", func() -> void: AudioManager.prev_music_track(), 30.0, 16.0, 7))
-	ctrl_row.add_child(make_button("<<10", func() -> void: AudioManager.seek_music(-10.0), 36.0, 16.0, 7))
-	var pause_btn := make_button("||", func() -> void: AudioManager.toggle_music_pause(), 30.0, 16.0, 7)
+	ctrl_row.add_child(make_button("|<", func() -> void: AudioManager.prev_music_track(), 34.0, 16.0, 7))
+	ctrl_row.add_child(make_button("<<10", func() -> void: AudioManager.seek_music(-10.0), 40.0, 16.0, 7))
+	var pause_btn := make_button("||", func() -> void: AudioManager.toggle_music_pause(), 34.0, 16.0, 7)
 	ctrl_row.add_child(pause_btn)
-	ctrl_row.add_child(make_button("10>>", func() -> void: AudioManager.seek_music(10.0), 36.0, 16.0, 7))
-	ctrl_row.add_child(make_button(">|", func() -> void: AudioManager.skip_music_track(), 30.0, 16.0, 7))
+	ctrl_row.add_child(make_button("10>>", func() -> void: AudioManager.seek_music(10.0), 40.0, 16.0, 7))
+	ctrl_row.add_child(make_button(">|", func() -> void: AudioManager.skip_music_track(), 34.0, 16.0, 7))
 
 	var refresh_mode := add_music_mode_section(list_vbox, null, list_w)
 	updaters.append(refresh_mode)
@@ -293,41 +278,22 @@ static func create_sound_panel(on_back: Callable) -> PanelContainer:
 			fn.call()
 
 	AudioManager.settings_changed.connect(refresh)
-	panel.tree_exiting.connect(func() -> void:
+	var disconnect_target := owner_node if owner_node != null else scroll
+	disconnect_target.tree_exiting.connect(func() -> void:
 		if AudioManager.settings_changed.is_connected(refresh):
 			AudioManager.settings_changed.disconnect(refresh)
 	)
 	refresh.call()
-
-	var back_center := CenterContainer.new()
-	outer_vbox.add_child(back_center)
-	back_center.add_child(make_button("Voltar", on_back, 120.0, 18.0, 9))
-	return panel
+	return scroll
 
 
-static func create_display_panel(on_back: Callable) -> PanelContainer:
-	var panel := make_panel()
-	panel.name = "DisplaySettingsPanel"
+static func build_display_content(owner_node: Node, list_w: float = 248.0, scroll_h: float = 164.0) -> Control:
 	var styles := _make_button_styles()
-	var list_w := 212.0
-
-	var outer_vbox := VBoxContainer.new()
-	outer_vbox.add_theme_constant_override("separation", 6)
-	panel.add_child(outer_vbox)
-
-	var title := Label.new()
-	title.text = "Vídeo e Tela"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 11)
-	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
-	outer_vbox.add_child(title)
-
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(228, 162)
+	scroll.custom_minimum_size = Vector2(list_w + 16.0, scroll_h)
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	outer_vbox.add_child(scroll)
 
 	var list_vbox := VBoxContainer.new()
 	list_vbox.custom_minimum_size = Vector2(list_w, 0)
@@ -362,6 +328,7 @@ static func create_display_panel(on_back: Callable) -> PanelContainer:
 	presets_hint.add_theme_color_override("font_color", Color(0.92, 0.88, 0.82, 1.0))
 	list_vbox.add_child(presets_hint)
 
+	var half_w := floorf((list_w - 4.0) * 0.5)
 	var preset_grid := GridContainer.new()
 	preset_grid.columns = 2
 	preset_grid.add_theme_constant_override("h_separation", 4)
@@ -374,7 +341,7 @@ static func create_display_panel(on_back: Callable) -> PanelContainer:
 		var lbl := String(p["label"])
 		var p_btn := make_button(lbl, func() -> void:
 			DisplayManager.set_window_size(sz, true)
-		, 104.0, 16.0, 7)
+		, half_w, 16.0, 7)
 		preset_grid.add_child(p_btn)
 		preset_buttons.append({"size": sz, "button": p_btn})
 
@@ -383,8 +350,8 @@ static func create_display_panel(on_back: Callable) -> PanelContainer:
 	var util_row := HBoxContainer.new()
 	util_row.add_theme_constant_override("separation", 4)
 	list_vbox.add_child(util_row)
-	util_row.add_child(make_button("Ajustar à Tela", func() -> void: DisplayManager.fit_window_to_screen(), 104.0, 16.0, 7))
-	util_row.add_child(make_button("Centralizar", func() -> void: DisplayManager.center_window(), 104.0, 16.0, 7))
+	util_row.add_child(make_button("Ajustar à Tela", func() -> void: DisplayManager.fit_window_to_screen(), half_w, 16.0, 7))
+	util_row.add_child(make_button("Centralizar", func() -> void: DisplayManager.center_window(), half_w, 16.0, 7))
 
 	list_vbox.add_child(make_button("Restaurar Padrão (1280×720)", func() -> void:
 		DisplayManager.reset_to_defaults(true)
@@ -408,41 +375,24 @@ static func create_display_panel(on_back: Callable) -> PanelContainer:
 			p_btn.add_theme_stylebox_override("normal", styles["active"] if matches else styles["normal"])
 
 	DisplayManager.settings_changed.connect(refresh)
-	panel.tree_exiting.connect(func() -> void:
+	var disconnect_target := owner_node if owner_node != null else scroll
+	disconnect_target.tree_exiting.connect(func() -> void:
 		if DisplayManager.settings_changed.is_connected(refresh):
 			DisplayManager.settings_changed.disconnect(refresh)
 	)
 	refresh.call()
-
-	var back_center := CenterContainer.new()
-	outer_vbox.add_child(back_center)
-	back_center.add_child(make_button("Voltar", on_back, 120.0, 18.0, 9))
-	return panel
+	return scroll
 
 
-static func create_controls_panel(on_back: Callable) -> PanelContainer:
-	var panel := make_panel()
-	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(228, 0)
-	vbox.add_theme_constant_override("separation", 5)
-	panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "Controles"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 11)
-	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
-	vbox.add_child(title)
-
+static func build_controls_content(list_w: float = 248.0, scroll_h: float = 160.0) -> Control:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(228, 158)
+	scroll.custom_minimum_size = Vector2(list_w + 16.0, scroll_h)
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	vbox.add_child(scroll)
 
 	var list_vbox := VBoxContainer.new()
-	list_vbox.custom_minimum_size = Vector2(216, 0)
+	list_vbox.custom_minimum_size = Vector2(list_w, 0)
 	list_vbox.add_theme_constant_override("separation", 4)
 	scroll.add_child(list_vbox)
 
@@ -483,35 +433,18 @@ static func create_controls_panel(on_back: Callable) -> PanelContainer:
 		desc_lbl.add_theme_color_override("font_color", Color(0.95, 0.93, 0.90, 1.0))
 		row.add_child(desc_lbl)
 
-	var back_center := CenterContainer.new()
-	vbox.add_child(back_center)
-	back_center.add_child(make_button("Voltar", on_back, 120.0, 18.0, 9))
-	return panel
+	return scroll
 
 
-static func create_credits_panel(on_back: Callable) -> PanelContainer:
-	var panel := make_panel()
-	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(216, 0)
-	vbox.add_theme_constant_override("separation", 6)
-	panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "Créditos"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 11)
-	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
-	vbox.add_child(title)
-
+static func build_credits_content(list_w: float = 248.0, scroll_h: float = 128.0) -> Control:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(216, 148)
+	scroll.custom_minimum_size = Vector2(list_w + 16.0, scroll_h)
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	vbox.add_child(scroll)
 
 	var list_vbox := VBoxContainer.new()
-	list_vbox.custom_minimum_size = Vector2(204, 0)
+	list_vbox.custom_minimum_size = Vector2(list_w, 0)
 	list_vbox.add_theme_constant_override("separation", 5)
 	scroll.add_child(list_vbox)
 
@@ -535,11 +468,95 @@ static func create_credits_panel(on_back: Callable) -> PanelContainer:
 
 		var body := Label.new()
 		body.text = section[1]
-		body.custom_minimum_size = Vector2(200, 0)
+		body.custom_minimum_size = Vector2(list_w - 4.0, 0)
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.add_theme_font_size_override("font_size", 7)
 		body.add_theme_color_override("font_color", Color(0.95, 0.93, 0.90, 1.0))
 		sec_box.add_child(body)
+
+	return scroll
+
+
+static func create_sound_panel(on_back: Callable) -> PanelContainer:
+	var panel := make_panel()
+	var outer_vbox := VBoxContainer.new()
+	outer_vbox.add_theme_constant_override("separation", 6)
+	panel.add_child(outer_vbox)
+
+	var title := Label.new()
+	title.text = "Música e Sons"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 11)
+	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
+	outer_vbox.add_child(title)
+
+	outer_vbox.add_child(build_sound_content(panel, 194.0, 162.0))
+
+	var back_center := CenterContainer.new()
+	outer_vbox.add_child(back_center)
+	back_center.add_child(make_button("Voltar", on_back, 120.0, 18.0, 9))
+	return panel
+
+
+static func create_display_panel(on_back: Callable) -> PanelContainer:
+	var panel := make_panel()
+	panel.name = "DisplaySettingsPanel"
+	var outer_vbox := VBoxContainer.new()
+	outer_vbox.add_theme_constant_override("separation", 6)
+	panel.add_child(outer_vbox)
+
+	var title := Label.new()
+	title.text = "Vídeo e Tela"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 11)
+	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
+	outer_vbox.add_child(title)
+
+	outer_vbox.add_child(build_display_content(panel, 212.0, 162.0))
+
+	var back_center := CenterContainer.new()
+	outer_vbox.add_child(back_center)
+	back_center.add_child(make_button("Voltar", on_back, 120.0, 18.0, 9))
+	return panel
+
+
+static func create_controls_panel(on_back: Callable) -> PanelContainer:
+	var panel := make_panel()
+	var vbox := VBoxContainer.new()
+	vbox.custom_minimum_size = Vector2(228, 0)
+	vbox.add_theme_constant_override("separation", 5)
+	panel.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "Controles"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 11)
+	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
+	vbox.add_child(title)
+
+	vbox.add_child(build_controls_content(216.0, 158.0))
+
+	var back_center := CenterContainer.new()
+	vbox.add_child(back_center)
+	back_center.add_child(make_button("Voltar", on_back, 120.0, 18.0, 9))
+	return panel
+
+
+static func create_credits_panel(on_back: Callable) -> PanelContainer:
+	var panel := make_panel()
+	var vbox := VBoxContainer.new()
+	vbox.custom_minimum_size = Vector2(216, 0)
+	vbox.add_theme_constant_override("separation", 6)
+	panel.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "Créditos"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 11)
+	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
+	vbox.add_child(title)
+
+	vbox.add_child(build_credits_content(204.0, 148.0))
 
 	var back_center := CenterContainer.new()
 	vbox.add_child(back_center)

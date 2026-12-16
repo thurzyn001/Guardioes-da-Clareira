@@ -23,7 +23,7 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 - Floresta profunda, muro de pedra, lanternas, 4 cartas poéticas (com a *Carta do Portão* junto à entrada norte e as demais espalhadas longe do muro), leitor em pergaminho, setas de localização por proximidade e objetivos dinâmicos descobertos ao explorar a clareira
 - Player de música com 10 faixas, modos de reprodução, normalização de volume e painel de sons
 - Sons ambientes e efeitos sonoros com controle anti-empilhamento
-- Menu principal, pausa, controles, créditos e configurações de música/sons e vídeo/tela
+- Menu principal compacto (**Novo Jogo**, **Continuar** visível apenas quando existem saves para listar/selecionar/editar/deletar com data e hora de criação, **Opções** e **Sair**) e pausa compacta (com **Salvar Jogo** manual e salvamento automático ao sair), com **Áudio**, **Vídeo**, **Controles** e **Créditos** unificados em um painel com abas no estilo do inventário
 - Três modos de exibição (**Janela**, **Janela em Tela Cheia** e **Tela Cheia**) com seleção de tamanhos predefinidos e persistência
 - Escalonamento responsivo (`expand`, mínimo `640×360`) e exportação para Windows
 - Suíte automatizada de testes headless (`tests/run_tests.gd`)
@@ -106,7 +106,7 @@ Para entender como os sistemas se conectam, veja [ARCHITECTURE.md](ARCHITECTURE.
 
 ## Estado do projeto
 
-Este é um protótipo em desenvolvimento ativo. Ainda há bugs, animações e sprites para melhorar, além de features e lore para expandir. Não há sistema de save do progresso do jogo por enquanto; apenas as configurações de áudio e vídeo/tela são persistidas.
+Este é um protótipo em desenvolvimento ativo. Ainda há bugs, animações e sprites para melhorar, além de features e lore para expandir. O jogo já conta com sistema de saves nomeados em `user://saves/` (persistindo jogador, inventário, equipamentos, cartas, objetivos e baús colocados no mundo), além da persistência das configurações de áudio e vídeo/tela.
 
 ## Créditos
 

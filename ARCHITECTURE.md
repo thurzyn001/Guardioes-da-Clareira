@@ -77,17 +77,17 @@ Componentes vizinhos:
 
 ### Inventário e itens
 
-Autoload: `Inventory`, em `scripts/inventory_manager.gd`.
+Autoload: `Inventory`, em `scripts/inventory_manager.gd`, apoiado por `scripts/item_catalog.gd` (`ItemCatalog`) e `scripts/slot_ops.gd` (`SlotOps`).
 
-- Registra os itens padrão: espada, picareta, machado, madeira e pedra
-- Mantém 18 slots (6 de hotbar + 12 de mochila) para recursos e ferramentas
-- Mantém a coleção `important_items` separada dos 18 slots, com deduplicação por `id` e suporte extensível para cartas, chaves e relíquias futuramente (`add_important_item`, `add_important_letter`, `get_important_items`)
-- Controla seleção, empilhamento, movimentação e abertura do inventário
-- Emite `inventory_changed`, `selected_slot_changed`, `inventory_toggled` e `important_items_changed`
+- `ItemCatalog` registra todos os itens padrão (ferramentas, recursos da clareira e da praia, baú, tocha WIP, mochila e cartas)
+- `SlotOps` centraliza empilhamento, espaço disponível, contagem, troca/fusão entre pilhas e serialização de slots, compartilhado entre `InventoryManager` e `WorldChest`
+- Mantém 18 slots (6 de hotbar + 12 de mochila, expandidos pela `Mochila do Vigia`) e equipamentos (`off_hand`, `backpack`, etc.)
+- Mantém a coleção `important_items` separada dos 18 slots, com deduplicação por `id` e suporte extensível para cartas, chaves e relíquias (`add_important_item`, `add_important_letter`, `get_important_items`)
+- Emite `inventory_changed`, `selected_slot_changed`, `inventory_toggled`, `important_items_changed`, `equipment_changed`, `item_dropped` e `inventory_reset`
 
-`scripts/item_data.gd` define o recurso `ItemData`, com nome, descrição, ícone, tipo de ferramenta, alvo válido, dano e tamanho da pilha.
+`scripts/item_data.gd` define o recurso `ItemData`, com nome, descrição, ícone, tipo de ferramenta, alvo válido, dano, slot de equipamento, tipo colocável e tamanho da pilha.
 
-A apresentação fica em `scripts/inventory_ui.gd` e `scripts/inventory_slot_button.gd`. A UI escuta os sinais do autoload e concentra hotbar, janela em abas (**Mochila** e **Importantes** com releitura via `LoreReaderModal`), setas de localização (`LoreLocatorHud`), menu de pausa, toast de música e painel rápido de música.
+A apresentação fica em `scripts/inventory_ui.gd` como orquestrador sobre componentes dedicados: `HotbarHud` (`scripts/hotbar_hud.gd`), `InventoryDropBar` (`scripts/inventory_drop_bar.gd`), `InventoryCharacterTab`, `InventoryCraftingTab`, `InventoryImportantTab` (`scripts/inventory_important_tab.gd`), `InventoryObjectivesTab`, `InventorySlotButton`, `ChestModal`, `LoreReaderModal`, `LoreLocatorHud`, `PauseMenuController`, `NowPlayingToast` e `DevMusicPanel`.
 
 ### Coleta de recursos
 
@@ -125,6 +125,7 @@ As músicas atuais estão em WAV e dominam o tamanho do repositório. Converter 
 
 ### Mundo, floresta e lore
 
+- `scripts/world_layout.gd`: fonte única de verdade (`WorldLayout`) para limites jogáveis, muro norte (`NORTH_WALL_Y`), corredor do portão, limites de spawn da clareira, zona de posicionamento seguro e linhas da praia (`SAND_START_Y`, `SHORELINE_Y`)
 - `scripts/deep_forest_border.gd`: constrói a borda da floresta profunda, muro, lanternas, olhos amarelos e registra os pontos e zonas de ancoragem (`get_lore_anchor_spots` / `get_lore_anchor_zones`) via grupo `lore_anchor_providers`
 - `scripts/lore_letter_catalog.gd`: catálogo dos 4 poemas das cartas deixadas, restrições opcionais de zona/saída (`anchor_zone` / `anchor_center` / `anchor_max_distance`) e descrições por superfície (`chão`, `muro`, `árvore`, `pedra` e locais/recursos futuros)
 - `scripts/lore_letter_spawner.gd`: distribui primeiro cartas vinculadas a zonas/saídas (como `Carta do Portão` próxima à entrada da floresta e `Carta do Último Vigia` próxima à clareira inicial acompanhada da `StarterBackpack`), mantendo todas as cartas que não são a do portão longe do muro norte (`min_wall_distance`), e depois distribui as demais pelas superfícies registradas nos grupos `lore_anchor_providers` e `lore_anchor_hosts`
@@ -181,7 +182,7 @@ Ao adicionar um controle novo, prefira criar uma ação no Input Map e document�
 
 ## Persistência
 
-Hoje, são salvas as configurações de áudio (`user://audio_settings.cfg`) e de vídeo/tela (`user://display_settings.cfg`). Inventário, posição do jogador, estado do mundo e progresso de lore não têm save.
+São salvos em `user://`: configurações de áudio (`audio_settings.cfg`), configurações de vídeo/tela (`display_settings.cfg`) e múltiplos saves de gameplay (`saves/*.json` via `SaveManager`: jogador, inventário, equipamentos, cartas, objetivos, recursos da clareira e baús colocados com seus itens).
 
 ## Build
 
@@ -193,7 +194,6 @@ Hoje, são salvas as configurações de áudio (`user://audio_settings.cfg`) e d
 
 - UI construída por código dificulta revisão visual rápida no editor.
 - Músicas ainda estão em WAV até que `ffmpeg` esteja disponível para conversão para OGG Vorbis (roteiro documentado em `docs/TECHNICAL_AUDIT.md`).
-- Persistência do progresso do mundo (posição, inventário, recursos, placas lidas) ainda está em fase de especificação (`docs/GAME_DESIGN.md`).
 - Alguns sprites iniciais de cenário e animais ainda têm pixels semitransparentes nas bordas.
 
 ## Direção sugerida

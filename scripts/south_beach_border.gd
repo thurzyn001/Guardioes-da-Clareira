@@ -33,9 +33,10 @@ const BeachShellScript := preload("res://scripts/beach_shell.gd")
 const BrokenBoatModalScript := preload("res://scripts/broken_boat_modal.gd")
 const ReaderModalScript := preload("res://scripts/lore_reader_modal.gd")
 const WorldKeyPromptScript := preload("res://scripts/world_key_prompt.gd")
+const WorldLayoutScript := preload("res://scripts/world_layout.gd")
 
-const SAND_START_Y: float = 368.0
-const SHORELINE_Y: float = 456.0
+const SAND_START_Y: float = WorldLayoutScript.SAND_START_Y
+const SHORELINE_Y: float = WorldLayoutScript.SHORELINE_Y
 const PIER_HALF_WIDTH: float = 24.0
 const PIER_START_Y: float = 438.0
 const PIER_END_Y: float = 524.0
@@ -1410,10 +1411,11 @@ func _build_ocean_audio() -> void:
 	_ocean_player.volume_db = -60.0
 	add_child(_ocean_player)
 	_ocean_player.finished.connect(func() -> void:
-		if is_inside_tree() and _ocean_player:
+		if is_inside_tree() and _ocean_player and AudioManager.is_audio_output_active():
 			_ocean_player.play()
 	)
-	_ocean_player.play()
+	if AudioManager.is_audio_output_active():
+		_ocean_player.play()
 
 
 func _spawn_initial_beach_fauna() -> void:

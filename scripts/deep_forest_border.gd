@@ -10,9 +10,10 @@ const WALL_TEX := preload("res://assets/sprites/moss_wall.png")
 const PILLAR_TEX := preload("res://assets/sprites/moss_pillar.png")
 const POST_TEX := preload("res://assets/sprites/lantern_post.png")
 const BUZZ_STREAM := preload("res://assets/audio/ambient/lantern_buzz.wav")
+const WorldLayoutScript := preload("res://scripts/world_layout.gd")
 
-const WALL_Y: float = -454.0
-const GATE_HALF_GAP: float = 24.0
+const WALL_Y: float = WorldLayoutScript.NORTH_WALL_Y
+const GATE_HALF_GAP: float = WorldLayoutScript.GATE_HALF_GAP
 const BORDER_HALF_X: float = 768.0
 
 var _lantern_positions: Array[Vector2] = []
@@ -329,10 +330,11 @@ func _build_buzz_audio() -> void:
 	_buzz_player.volume_db = -60.0
 	add_child(_buzz_player)
 	_buzz_player.finished.connect(func() -> void:
-		if is_inside_tree() and _buzz_player:
+		if is_inside_tree() and _buzz_player and AudioManager.is_audio_output_active():
 			_buzz_player.play()
 	)
-	_buzz_player.play()
+	if AudioManager.is_audio_output_active():
+		_buzz_player.play()
 
 
 func _build_threshold_warning() -> void:

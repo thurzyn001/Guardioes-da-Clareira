@@ -29,23 +29,23 @@ Prioridades:
 ## Bugs e melhorias rápidas identificadas na auditoria
 
 - [x] **P1 — Impedir respawn de `GrassTuft` em cima de `WorldChest`:** em `scripts/world_spawner.gd` (`_is_position_valid`), adicionada checagem de distância mínima contra `world_chests` e `beach_palms`.
-- [ ] **P1 — Dimensionamento adaptativo no `ChestModal` sem mochila:** em `scripts/chest_ui.gd` (`_refresh`), ao ocultar as fileiras `6..17` quando o jogador está sem mochila equipada, chamar `_panel.reset_size()` (imediato + deferred) para cumprir a regra de dimensionamento adaptativo sem área vazia.
-- [ ] **P1 — Fechar inventário e baú ao clicar no backdrop escuro:** permitir fechar `InventoryUI` e `ChestModal` clicando fora do painel (no `ColorRect` de fundo), além de `Esc` / `E` / `X`, e exibir feedback leve quando a transferência rápida falhar por inventário/baú cheio.
-- [ ] **P1 — Eliminar avisos de vazamento no encerramento (`ObjectDB` / recursos estáticos):** investigar os `4` objetos `AudioStreamWAV`/`AudioStreamPlaybackWAV` restantes ao encerrar `AudioManager` e limpar caches estáticos (`GrassTuft._shared_frames`, `PlayerBackVisuals`) no shutdown para sair com `0` warnings no Godot.
+- [x] **P1 — Dimensionamento adaptativo no `ChestModal` sem mochila:** em `scripts/chest_ui.gd` (`_refresh` / `_fit_panel`), o painel chama `_panel.reset_size()` (imediato + deferred) ao ocultar as fileiras extras `6..17`, removendo área vazia.
+- [x] **P1 — Fechar inventário e baú ao clicar no backdrop escuro:** `InventoryUI` e `ChestModal` fecham ao clicar no `ColorRect` escurecido fora do painel, e o `ChestModal` exibe feedback leve auto-ocultável (`"Baú cheio!"` / `"Inventário cheio!"`) quando a transferência rápida falha.
+- [x] **P1 — Eliminar avisos de vazamento no encerramento (`ObjectDB` / recursos estáticos):** `AudioManager` evita iniciar playbacks em `headless`/driver `Dummy`, limpa caches estáticos (`GrassTuft.clear_shared_caches()`, `PlayerBackVisuals.clear_shared_caches()`) e encerra com `0` avisos de `ObjectDB` e `0` recursos em uso.
 - [ ] **P1 — Decidir visibilidade do painel rápido de música (`N` / `F8`) na build final:** definir se ele permanece como recurso oficial para jogadores ou fica restrito a modo dev/debug.
-- [ ] **P2 — Evitar pulso do `CursorDot` ao apertar `R`:** em `scripts/cursor_dot.gd`, disparar `_play_click_pulse()` apenas no clique do mouse (e não na tecla `R` de `interact`) e reutilizar `is_cursor_ui_open()` sem checagem duplicada de `is_reading_sign`.
+- [x] **P2 — Evitar pulso do `CursorDot` ao apertar `R`:** em `scripts/cursor_dot.gd`, `_play_click_pulse()` agora dispara apenas em clique esquerdo do mouse (via `_input`) e centraliza a checagem de bloqueio em `InventoryUI.is_cursor_ui_open()` (incluindo `is_reading_sign`).
 
 ---
 
 ## Organização do código e arquitetura
 
-- [ ] **P1 — Quebrar `scripts/inventory_ui.gd` (`1.096` linhas — maior arquivo do repo):** extrair a aba **Importantes** (`InventoryImportantTab`), a **Hotbar** (`HotbarHud`) e o gerenciador de drop para componentes menores, deixando `inventory_ui.gd` apenas como orquestrador da janela e modais.
-- [ ] **P1 — Modularizar `scripts/inventory_manager.gd` (`715` linhas) e remover duplicação com `world_chest.gd`:**
-  - Extrair definições de itens para um `ItemCatalog` dedicado (seguindo o padrão de `AudioCatalog`, `CraftingCatalog` e `LoreLetterCatalog`).
-  - Extrair utilitário compartilhado de empilhamento/troca de slots (`SlotOps`) reutilizado por `InventoryManager` e `WorldChest` (hoje há 4 implementações quase idênticas de merge/swap).
-- [ ] **P1 — Centralizar constantes espaciais do mundo (`WorldBounds` / `WALL_Y` / corredor do portão):** hoje `-454.0`, limites `±444..474` e a faixa do portão norte estão replicados em `deep_forest_border.gd`, `lore_letter_spawner.gd`, `objective_hud.gd`, `pickup.gd`, `world_spawner.gd` e `placement_grid.gd`; concentrar em um único módulo `WorldLayout` / `WorldConfig`.
+- [x] **P1 — Quebrar `scripts/inventory_ui.gd`:** extraídos `HotbarHud` (`scripts/hotbar_hud.gd`), `InventoryImportantTab` (`scripts/inventory_important_tab.gd`) e `InventoryDropBar` (`scripts/inventory_drop_bar.gd`), deixando `inventory_ui.gd` como orquestrador enxuto da janela e modais.
+- [x] **P1 — Modularizar `scripts/inventory_manager.gd` e remover duplicação com `world_chest.gd`:**
+  - Definições de itens extraídas para `ItemCatalog` (`scripts/item_catalog.gd`).
+  - Operações compartilhadas de empilhamento/troca/serialização de slots extraídas para `SlotOps` (`scripts/slot_ops.gd`), reutilizadas por `InventoryManager` e `WorldChest`.
+- [x] **P1 — Centralizar constantes espaciais do mundo (`WorldLayout`):** `scripts/world_layout.gd` centraliza `NORTH_WALL_Y`, limites jogáveis, faixa do portão norte, limites de posicionamento seguro e linhas da praia, reutilizado por `deep_forest_border.gd`, `south_beach_border.gd`, `lore_letter_spawner.gd`, `objective_hud.gd`, `pickup.gd`, `world_spawner.gd` e `placement_grid.gd`.
 - [ ] **P1 — Integração Contínua (GitHub Actions):** configurar workflow para rodar `godot --headless --path . --quit` e `godot --headless --audio-driver Dummy --path . --script res://tests/run_tests.gd` automaticamente em cada push/PR.
-- [ ] **P2 — Manter `docs/TECHNICAL_AUDIT.md` sincronizado:** atualizar o inventário de assets (agora `40` PNGs) e documentar os novos sistemas (`WorldChest`, `PlacementGrid`, `IntroSequence`, `PlayerBackVisuals`).
+- [x] **P2 — Manter `docs/TECHNICAL_AUDIT.md` sincronizado:** inventário de assets atualizado (`59` PNGs e `66` WAVs) e novos sistemas/correções registrados.
 - [ ] **P2 — Fazer commits menores e frequentes** mantendo um assunto coeso por commit.
 
 ---

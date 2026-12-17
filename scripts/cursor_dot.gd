@@ -16,15 +16,29 @@ func _exit_tree() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 
-func _process(_delta: float) -> void:
-	var ui_blocking := Inventory.is_inventory_open or get_tree().paused
-	var player := get_tree().get_first_node_in_group("player")
-	if player and player.get("is_reading_sign") == true:
-		ui_blocking = true
-	var inv_ui := get_tree().get_first_node_in_group("inventory_ui")
+func _is_ui_blocking() -> bool:
+	var tree := get_tree()
+	if tree == null:
+		return true
+	if Inventory.is_inventory_open or tree.paused:
+		return true
+	var inv_ui := tree.get_first_node_in_group("inventory_ui")
 	if inv_ui and inv_ui.has_method("is_cursor_ui_open") and bool(inv_ui.call("is_cursor_ui_open")):
-		ui_blocking = true
-	if ui_blocking:
+		return true
+	return false
+
+
+func _input(event: InputEvent) -> void:
+	if not _dot or not _dot.visible:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _is_ui_blocking():
+			_play_click_pulse()
+
+
+func _process(_delta: float) -> void:
+	if _is_ui_blocking():
 		_dot.visible = false
 		if Input.get_mouse_mode() != Input.MOUSE_MODE_VISIBLE:
 			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
@@ -35,9 +49,6 @@ func _process(_delta: float) -> void:
 		Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN)
 
 	_dot.position = get_viewport().get_mouse_position()
-
-	if Input.is_action_just_pressed("interact"):
-		_play_click_pulse()
 
 
 func _play_click_pulse() -> void:

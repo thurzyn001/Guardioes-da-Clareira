@@ -39,16 +39,20 @@ Registro da auditoria completa de gameplay, animações, colisão, áudio, UI e 
 ### Bug 7 — Fresta potencial nos cantos de `WorldBounds` e respawns inválidos (`main.tscn`, `world_spawner.gd`)
 - **Passos para reproduzir:** Andar até os extremos `x = ±496, y = ±496` ou derrubar recursos e pausar o jogo (`Esc`).
 - **Causa raiz:** `Wall_2` e `Wall_3` tinham altura `960` (frente a `1024` de vão entre `Wall_0` em `-516` e `Wall_1` em `496`), e `world_spawner.gd` usava `create_timer(8.0)` com `process_always = true` (contando tempo pausado), além de iterar nós transitórios (`WindGust`, `FallingLeaf`, `DeepForestBorder`) na checagem de distância e não validar colisores físicos em respawns.
-- **Correção:** Paredes laterais ampliadas para `size = Vector2(32, 1064)`, timer ajustado para `create_timer(8.0, false)`, checagem de distância filtrada por `Harvestable`/`GrassTuft`/`pickups` e proteção contra spawn em cima de `lore_signs` ou corpos físicos via `PhysicsShapeQueryParameters2D`.
+- **Correção:** Paredes laterais ampliadas para `size = Vector2(32, 1180)`, timer ajustado para `create_timer(8.0, false)`, checagem de distância filtrada por `Harvestable`/`GrassTuft`/`pickups` e proteção contra spawn em cima de `lore_signs`, `world_chests`, `beach_palms` ou corpos físicos via `PhysicsShapeQueryParameters2D`.
 
 ### Bug 8 — Duplicação ou travamento de pickups com inventário parcial/cheio (`pickup.gd`)
 - **Passos para reproduzir:** Deixar `17` slots cheios e `1` slot com `97` pedras, então coletar um pickup de `amount = 5`.
 - **Causa raiz:** `Pickup` só fazia `queue_free()` quando `leftover == 0`, deixando `amount` original (`5`) no chão após adicionar `2` ao inventário (duplicando `2` pedras a cada frame), além de puxar indefinidamente itens sem espaço.
-- **Correção:** `InventoryManager` expõe `has_space_for()`/`get_available_space_for()`, `Pickup` atualiza `amount = leftover` em coletas parciais, clampa a posição nos limites jogáveis e exibe aviso flutuante `"Inventario cheio!"` sem imantar sem espaço.
+- **Correção:** `InventoryManager` expõe `has_space_for()`/`get_available_space_for()`, `Pickup` atualiza `amount = leftover` em coletas parciais, clampa a posição nos limites jogáveis (`WorldLayout`) e exibe aviso flutuante `"Inventário cheio!"` sem imantar sem espaço.
 
 ### Bug 9 — Loop de `lantern_buzz.wav`, clique no loop de `wind_grass.wav` e sobreposição de UI/cursor
 - **Causa raiz:** `lantern_buzz.wav` usa compressão QOA (`compress/mode=2`), então `dup.data.size() / 2` truncava o loop de `2.0s` para `~0.39s`; `wind_grass.wav` tinha descontinuidade de `0.1224` entre último e primeiro sample; `NowPlayingToast` disparava novamente a cada repetição no modo `Selecione`; pássaros tocavam com o jogo pausado; `DevMusicPanel` interceptava `Esc` abrindo pausa em vez de fechar primeiro; `CursorDot` escondia o cursor do sistema durante leitura de placas e no painel de música; `InventorySlotButton` ainda usava drag preview `20x20` com filtro linear.
 - **Correção:** Cálculo correto de `loop_end` via `get_length() * mix_rate`, fade cosseno de `40ms` (`882` samples) nas pontas de `wind_grass.wav`, throttle de `65ms` anti-empilhamento em `AudioManager.play_sfx`, supressão do toast na repetição de `MusicMode.SELECT`, bloqueio de pássaros durante pausa, fechamento prioritário de modais no `Esc`, atualização do `CursorDot` e drag preview `16x16` nearest-neighbor.
+
+### Bug 10 — Sobreposição de código, fechamento por backdrop, `ChestModal` adaptativo, `CursorDot` e vazamentos no encerramento
+- **Causa raiz:** `ChestModal._refresh()` ocultava fileiras extras sem mochila mas não chamava `_panel.reset_size()`; nem `InventoryUI` nem `ChestModal` fechavam ao clicar no backdrop escuro, e falhas de transferência rápida não exibiam feedback; `CursorDot` disparava `_play_click_pulse()` na ação `interact` (incluindo tecla `R`) e duplicava a checagem de `is_reading_sign`; `AudioManager`/bordas iniciavam playbacks em modo `headless`/`Dummy` sem loop de mixagem, deixando instâncias `AudioStreamPlaybackWAV` presas no `ObjectDB` ao encerrar; lógica de empilhamento/troca de slots estava duplicada entre `InventoryManager` e `WorldChest`, constantes espaciais replicadas em 7 scripts e `inventory_ui.gd` concentrava mais de 1.100 linhas.
+- **Correção:** Adicionados `_fit_panel()`, clique no backdrop e feedback leve de baú/inventário cheio em `ChestModal` + clique no backdrop em `InventoryUI`; `CursorDot` agora pulsa apenas no clique esquerdo do mouse e delega a checagem a `InventoryUI.is_cursor_ui_open()` (incluindo `is_reading_sign`); `AudioManager.is_audio_output_active()` + `clear_shared_caches()` em `GrassTuft` e `PlayerBackVisuals` zeraram os avisos de `ObjectDB` no encerramento; extraídos `ItemCatalog`, `SlotOps`, `WorldLayout`, `HotbarHud`, `InventoryImportantTab` e `InventoryDropBar`.
 
 ---
 
@@ -84,22 +88,23 @@ Nota sobre paleta do `player_sheet.png`: contém `14` cores visíveis com `3.875
 ## 3. Auditoria de Assets, Paleta, Áudio e Origem
 
 ### Origem e Licenciamento Atual
-- Todos os **32 arquivos PNG** (`31` sprites em `assets/sprites/` + `assets/icon.png`), `assets/icon.ico` e **53 arquivos WAV** (`assets/audio/`) foram criados originalmente para o protótipo (commit inicial `182057e`, com os sprites `16×16` das ferramentas de pedra redesenhados em `f31da80`).
+- Todos os **59 arquivos PNG** (`58` sprites em `assets/sprites/` + `assets/icon.png`), `assets/icon.ico` e **66 arquivos WAV** (`assets/audio/`) foram criados originalmente para o projeto.
 - **Nenhum asset externo de terceiros** (spriters, freesound, fontes TTF/OTF externas) foi encontrado no repositório até o momento.
 
-### Inventário de Sprites (`assets/sprites/`)
+### Sistemas Recentes & Inventário de Sprites (`assets/sprites/`)
+- **Sistemas documentados:** `WorldChest` + `ChestModal`, `PlacementGrid`, `IntroSequence`, `PlayerBackVisuals`, `PlayerBackpackRummage`, `SaveManager` + `SaveSlotsPanel`, `SouthBeachBorder` (rochedos contínuos, farol, escada quebrada, píer/barco WIP, ondas multi-fase e fauna costeira), `WorldKeyPrompt`, `ItemCatalog`, `SlotOps`, `WorldLayout`, `HotbarHud`, `InventoryImportantTab` e `InventoryDropBar`.
 - **Personagem & sombras:** `player.png` (`16×16`, 11 cores), `player_sheet.png` (`64×1440`, 14 cores), `player_shadow.png` (`12×4`, 1 cor semitransparente).
-- **Itens (`16×16`, sem pixels semitransparentes):** `stone.png` (4 cores), `wood.png` (5 cores), `stone_axe.png` (7 cores), `stone_pickaxe.png` (6 cores), `stone_sword.png` (8 cores).
-- **UI (`16×16`, sem pixels semitransparentes):** `speaker_high.png`, `speaker_mid.png`, `speaker_low.png`, `speaker_mute.png` (4 cores cada).
-- **Mundo e floresta:** `terrain_tiles.png` (`64×32`, 10 cores), `tree.png` (`32×32`, 10 cores), `rock.png` (`24×24`, 6 cores), `grass_tuft.png` (`24×24`, 5 cores), `grass_tuft_sheet.png` (`144×24`, 4 cores), `falling_leaf.png` (`8×8`, 4 cores), `deep_pine.png` (`28×48`, 7 cores), `deep_pine_alt.png` (`32×56`, 8 cores), `moss_wall.png` (`32×20`, 8 cores), `moss_pillar.png` (`16×24`, 9 cores), `lantern_post.png` (`16×34`, 6 cores), `lore_sign.png` (`16×18`, 8 cores).
-- **Fauna:** `acorn_nut.png` (`6×6`, 3 cores), `bird_sheet.png` (`32×16`, 6 cores), `butterfly_sheet.png` (`64×32`, 4 cores), `ladybug_sheet.png` (`64×32`, 6 cores), `raccoon_sheet.png` (`64×80`, 7 cores), `squirrel_sheet.png` (`64×96`, 11 cores), `worm_sheet.png` (`64×48`, 9 cores).
-- **Consistência de pixel art:** Todos os itens e UI recentes (`16×16`) usam alpha binário (`0`/`255`) e contorno escuro quente consistente (`#452e3d` / tons arroxeados escuros). Os sprites iniciais do mundo (`tree`, `rock`, `deep_pine`, animais) possuem contorno suave com alguns pixels semitransparentes nas bordas — manter atenção caso queira uniformizar para alpha estritamente binário em revisões futuras de arte.
+- **Itens (`16×16`, sem pixels semitransparentes):** `stone.png`, `wood.png`, `grass.png`, `sap.png`, `stick.png`, `shell.png`, `chest.png`, `simple_torch.png`, `stone_axe.png`, `stone_pickaxe.png`, `stone_sword.png`.
+- **UI (`assets/sprites/ui/`):** `speaker_high.png`, `speaker_mid.png`, `speaker_low.png`, `speaker_mute.png`, `prompt_interact.png`.
+- **Mundo, floresta e praia:** `terrain_tiles.png`, `tree.png`, `rock.png`, `grass_tuft.png`, `grass_tuft_sheet.png`, `beach_grass_sheet.png`, `falling_leaf.png`, `falling_palm_leaf.png`, `deep_pine.png`, `deep_pine_alt.png`, `moss_wall.png`, `moss_pillar.png`, `lantern_post.png`, `lore_sign.png`, `lore_letter.png`, `starter_backpack.png`, `world_chest_open.png`, `palm_tree.png`, `palm_tree_alt.png`, `beach_rock.png`, `beach_flora_sheet.png`, `sea_cliff_left.png` (`400×230`), `sea_cliff_right.png` (`400×230`), `lighthouse.png` (`104×168`), `broken_stairs.png` (`88×66`), `pier_boat.png`, `pier_lantern_post.png`, `wilson.png`, `bottle_letter.png`.
+- **Fauna (clareira e praia):** `acorn_nut.png`, `bird_sheet.png`, `butterfly_sheet.png`, `ladybug_sheet.png`, `raccoon_sheet.png`, `squirrel_sheet.png`, `worm_sheet.png`, `crab_sheet.png`, `fish_sheet.png`, `seagull_sheet.png`.
+- **Consistência de pixel art:** Todos os itens, prompts e sprites recentes usam alpha binário (`0`/`255`) e contorno escuro quente consistente (`#452e3d` / tons arroxeados escuros). Os sprites iniciais do mundo (`tree`, `rock`, `deep_pine`, animais) possuem contorno suave com alguns pixels semitransparentes nas bordas — manter atenção caso queira uniformizar para alpha estritamente binário em revisões futuras de arte.
 
 ### Auditoria de Áudio (`assets/audio/`)
 - **Músicas (`10` faixas):** `track_01.wav` a `track_10.wav` (`60.00s` cada, `22050 Hz` mono PCM, `2.584 KB` cada = `~25.8 MB` total).
   - Todas possuem `loop_step = 0.0000` (sem estalo nas extremidades).
   - RMS original variava entre `-24.8 dBFS` (`track_02`) e `-21.5 dBFS` (`track_05`). Normalizado via `gain_db` em `AudioCatalog.TRACK_INFOS` (`0.0` a `+2.8 dB`).
-- **Ambiente (`19` arquivos) e SFX (`24` arquivos):** `22050 Hz` mono PCM.
+- **Ambiente (`32` arquivos, incluindo ondas, recuo, impacto nos rochedos e fauna costeira) e SFX (`24` arquivos):** `22050 Hz` mono PCM.
   - `wind_grass.wav` (`10.00s`) recebeu fade cosseno de `40 ms` (`882` samples) nas extremidades para zerar o clique de loop (`s0 = 0`, `s_end = 0`).
   - Os golpes (`axe_wood*`, `pick_stone*`, `bonk`, `rock_break`, `tree_break`) iniciam no transiente de ataque (esperado para SFX percussivo) e encerram próximos a zero (`<= 0.0038`).
 

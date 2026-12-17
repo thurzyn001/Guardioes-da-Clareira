@@ -11,6 +11,8 @@ var _backdrop: ColorRect
 var _panel: PanelContainer
 var _chest_grid: GridContainer
 var _inv_grid: GridContainer
+var _feedback_lbl: Label
+var _feedback_timer: float = 0.0
 var _chest_buttons: Array[InventorySlotButton] = []
 var _inv_buttons: Array[InventorySlotButton] = []
 var _style_normal: StyleBoxFlat
@@ -69,8 +71,49 @@ func open_for_chest(chest: WorldChest) -> void:
 		player.is_using_chest = true
 
 	AudioManager.play_sfx("inv_open", 0.08, -3.0)
+	_clear_feedback()
 	_refresh()
 	opened.emit(chest)
+
+
+func _process(delta: float) -> void:
+	if _feedback_timer > 0.0:
+		_feedback_timer = maxf(0.0, _feedback_timer - delta)
+		if _feedback_timer <= 0.0:
+			_clear_feedback()
+
+
+func _fit_panel() -> void:
+	if _panel == null:
+		return
+	_panel.reset_size()
+	call_deferred("_deferred_reset_panel_size")
+
+
+func _deferred_reset_panel_size() -> void:
+	if _panel != null and is_instance_valid(_panel):
+		_panel.reset_size()
+
+
+func get_panel_min_size() -> Vector2:
+	return _panel.get_combined_minimum_size() if _panel else Vector2.ZERO
+
+
+func _show_feedback(msg: String) -> void:
+	if _feedback_lbl == null:
+		return
+	_feedback_lbl.text = msg
+	_feedback_lbl.visible = not msg.is_empty()
+	_feedback_timer = 1.8 if _feedback_lbl.visible else 0.0
+	_fit_panel()
+
+
+func _clear_feedback() -> void:
+	_feedback_timer = 0.0
+	if _feedback_lbl and _feedback_lbl.visible:
+		_feedback_lbl.visible = false
+		_feedback_lbl.text = ""
+		_fit_panel()
 
 
 func close_if_chest(chest: WorldChest) -> void:
@@ -130,6 +173,7 @@ func _build_ui() -> void:
 	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_backdrop.color = Color(0.06, 0.04, 0.08, 0.34)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_backdrop.gui_input.connect(_on_backdrop_gui_input)
 	root.add_child(_backdrop)
 
 	var center := CenterContainer.new()
@@ -202,6 +246,21 @@ func _build_ui() -> void:
 		_inv_grid.add_child(btn)
 		_inv_buttons.append(btn)
 
+	_feedback_lbl = Label.new()
+	_feedback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_feedback_lbl.visible = false
+	_feedback_lbl.add_theme_font_size_override("font_size", 7)
+	_feedback_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.56, 1.0))
+	vbox.add_child(_feedback_lbl)
+
+
+func _on_backdrop_gui_input(event: InputEvent) -> void:
+	if not _is_open:
+		return
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		close()
+		get_viewport().set_input_as_handled()
+
 
 func _create_slot_btn(kind: String, idx: int) -> InventorySlotButton:
 	var btn := InventorySlotButton.new()
@@ -252,13 +311,20 @@ func _create_slot_btn(kind: String, idx: int) -> InventorySlotButton:
 func _on_slot_clicked(kind: String, idx: int) -> void:
 	if not _is_open or _active_chest == null:
 		return
+	var source_slot := _active_chest.get_slot(idx) if kind == "chest" else Inventory.get_slot(idx)
+	if source_slot.is_empty():
+		return
 	var moved := false
 	if kind == "chest":
 		moved = _active_chest.quick_transfer_to_inventory(idx)
 	else:
 		moved = _active_chest.quick_transfer_from_inventory(idx)
 	if moved:
+		_clear_feedback()
 		AudioManager.play_sfx("inv_move", 0.05, -4.0)
+	else:
+		AudioManager.play_sfx("clink_immune", 0.08, -7.0)
+		_show_feedback("Inventário cheio!" if kind == "chest" else "Baú cheio!")
 	_refresh()
 
 
@@ -294,6 +360,7 @@ func _refresh() -> void:
 		btn.visible = (i < active_limit)
 		if btn.visible:
 			_apply_slot_visual(btn, Inventory.get_slot(i))
+	_fit_panel()
 
 
 func _apply_slot_visual(btn: InventorySlotButton, slot: Dictionary) -> void:

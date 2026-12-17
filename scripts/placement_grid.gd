@@ -3,19 +3,21 @@ extends Node2D
 ## Renders a green bordered tile grid around the player whenever holding a placeable item,
 ## showing only valid spots away from the gate, walls, resources, buildings, and interactive props.
 
+const WorldLayoutScript := preload("res://scripts/world_layout.gd")
+
 const CELL_SIZE: float = 16.0
 const MIN_PLAYER_DIST: float = 16.0
 const MAX_PLACE_DIST: float = 72.0
 
 # Safe interior bounds keeping comfortable clearance from all 4 map borders, north wall, & south beach/pier
-const SAFE_MIN_X: float = -444.0
-const SAFE_MAX_X: float = 444.0
-const SAFE_MIN_Y: float = -418.0
-const SAFE_MAX_Y: float = 352.0
+const SAFE_MIN_X: float = WorldLayoutScript.SAFE_PLACE_MIN_X
+const SAFE_MAX_X: float = WorldLayoutScript.SAFE_PLACE_MAX_X
+const SAFE_MIN_Y: float = WorldLayoutScript.SAFE_PLACE_MIN_Y
+const SAFE_MAX_Y: float = WorldLayoutScript.SAFE_PLACE_MAX_Y
 
 # Northern gate entrance & dirt path keep-out corridor
-const GATE_FORBID_HALF_X: float = 46.0
-const GATE_FORBID_MAX_Y: float = -318.0
+const GATE_FORBID_HALF_X: float = WorldLayoutScript.GATE_FORBID_HALF_X
+const GATE_FORBID_MAX_Y: float = WorldLayoutScript.GATE_FORBID_MAX_Y
 
 const GROUP_CLEARANCES := {
 	"trees": 24.0,
@@ -156,7 +158,7 @@ static func can_place_at(context_node: Node2D, player: Node2D, world_center: Vec
 		return false
 
 	# Keep clear of the northern gate opening, pillars, gate lantern, and entrance path
-	if absf(world_center.x) < GATE_FORBID_HALF_X and world_center.y < GATE_FORBID_MAX_Y:
+	if WorldLayoutScript.is_in_north_gate_corridor(world_center):
 		return false
 
 	# Keep clear of trees, rocks, grass tufts, chests, lore signs, and starter backpacks

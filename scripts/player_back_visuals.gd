@@ -22,6 +22,12 @@ static var _textures_ready: bool = false
 static var _cape_frames: Dictionary = {} # dir_name -> { "idle": [...], "walk": [...], "run": [...] }
 static var _backpack_textures: Dictionary = {} # dir_name -> Texture2D
 
+
+static func clear_shared_caches() -> void:
+	_cape_frames.clear()
+	_backpack_textures.clear()
+	_textures_ready = false
+
 var _owner: Node2D
 var _anim_sprite: AnimatedSprite2D
 var _cape_sprite: Sprite2D

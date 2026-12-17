@@ -11,6 +11,11 @@ const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 static var _shared_frames: SpriteFrames = null
 static var _beach_frames: SpriteFrames = null
 
+
+static func clear_shared_caches() -> void:
+	_shared_frames = null
+	_beach_frames = null
+
 @export var is_beach_variant: bool = false
 
 @onready var anim_sprite: AnimatedSprite2D = $AnimatedSprite2D

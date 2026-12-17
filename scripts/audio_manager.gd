@@ -9,6 +9,8 @@ enum MusicMode { ORDER, SHUFFLE, SELECT }
 
 const Catalog := preload("res://scripts/audio_catalog.gd")
 const SettingsStore := preload("res://scripts/audio_settings_store.gd")
+const GrassTuftScript := preload("res://scripts/grass_tuft.gd")
+const BackVisualsScript := preload("res://scripts/player_back_visuals.gd")
 
 const SFX_POOL_SIZE := 16
 const SFX_THROTTLE_MS := 65
@@ -45,6 +47,10 @@ func _ready() -> void:
 	_play_next_track()
 
 
+func is_audio_output_active() -> bool:
+	return DisplayServer.get_name() != "headless" and AudioServer.get_driver_name() != "Dummy"
+
+
 func _exit_tree() -> void:
 	if _bird_timer:
 		_bird_timer.stop()
@@ -61,6 +67,8 @@ func _exit_tree() -> void:
 		p.stream = null
 	_music_streams.clear()
 	_sfx_entries.clear()
+	GrassTuftScript.clear_shared_caches()
+	BackVisualsScript.clear_shared_caches()
 
 
 func _init_channels() -> void:
@@ -130,10 +138,12 @@ func _start_ambient() -> void:
 		wav.loop_begin = 0
 		wav.loop_end = int(roundf(wav.get_length() * float(wav.mix_rate)))
 		_ambient_player.stream = wav
-		_ambient_player.play()
+		if is_audio_output_active():
+			_ambient_player.play()
 	elif wind:
 		_ambient_player.stream = wind
-		_ambient_player.play()
+		if is_audio_output_active():
+			_ambient_player.play()
 
 	_schedule_next_bird()
 
@@ -183,7 +193,8 @@ func play_sfx(sfx_id: String, pitch_jitter: float = 0.06, volume_db: float = 0.0
 	chosen.stream = entry["stream"]
 	chosen.volume_db = volume_db
 	chosen.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter) if pitch_jitter > 0.0 else 1.0
-	chosen.play()
+	if is_audio_output_active():
+		chosen.play()
 
 
 func get_channel_label(channel_id: String) -> String:
@@ -331,7 +342,8 @@ func play_track(index: int, record_history: bool = true, emit_toast: bool = true
 	_music_player.stream = _music_streams[_current_track_idx]
 	_music_player.volume_db = float(Catalog.TRACK_INFOS[_current_track_idx].get("gain_db", 0.0))
 	_music_player.stream_paused = false
-	_music_player.play()
+	if is_audio_output_active():
+		_music_player.play()
 	settings_changed.emit()
 	if emit_toast:
 		track_started.emit(_current_track_idx, get_current_track_name())

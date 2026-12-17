@@ -1,6 +1,8 @@
 extends Area2D
 ## Collectible ground drop that pops out, clamps to playable bounds, and magnetically flies into the player.
 
+const WorldLayoutScript := preload("res://scripts/world_layout.gd")
+
 var item_id: String = "wood"
 var amount: int = 1
 var pickup_delay: float = 0.28
@@ -47,9 +49,7 @@ func _physics_process(delta: float) -> void:
 			_z_velocity = 0.0
 			_velocity *= 0.25
 
-	global_position += _velocity * delta
-	global_position.x = clampf(global_position.x, -474.0, 474.0)
-	global_position.y = clampf(global_position.y, -452.0, 474.0)
+	global_position = WorldLayoutScript.clamp_playable(global_position + _velocity * delta)
 	_velocity = _velocity.move_toward(Vector2.ZERO, 140.0 * delta)
 
 	# Gentle magnet toward player after short spawn grace period

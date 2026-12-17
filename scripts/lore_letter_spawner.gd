@@ -6,8 +6,9 @@ extends Node
 const LetterCatalog := preload("res://scripts/lore_letter_catalog.gd")
 const LoreSignScript := preload("res://scripts/lore_sign.gd")
 const StarterBackpackScript := preload("res://scripts/starter_backpack.gd")
+const WorldLayoutScript := preload("res://scripts/world_layout.gd")
 
-const NORTH_WALL_Y := -454.0
+const NORTH_WALL_Y := WorldLayoutScript.NORTH_WALL_Y
 
 @export var fixed_seed: int = 0
 @export var min_letter_spacing: float = 95.0
@@ -96,13 +97,13 @@ func _spawn_starter_backpack_for_letter(container: Node2D, letter_node: Node2D, 
 			offsets = [Vector2(13.0, 2.0), Vector2(-13.0, 2.0), Vector2(0.0, 11.0)]
 
 	var chosen_pos := Vector2(
-		clampf(base_pos.x + offsets[0].x, -455.0, 455.0),
-		clampf(base_pos.y + offsets[0].y, -440.0, 455.0)
+		clampf(base_pos.x + offsets[0].x, -WorldLayoutScript.BACKPACK_CLAMP_X, WorldLayoutScript.BACKPACK_CLAMP_X),
+		clampf(base_pos.y + offsets[0].y, WorldLayoutScript.BACKPACK_CLAMP_MIN_Y, WorldLayoutScript.BACKPACK_CLAMP_MAX_Y)
 	)
 	for off in offsets:
 		var cand := Vector2(
-			clampf(base_pos.x + off.x, -455.0, 455.0),
-			clampf(base_pos.y + off.y, -440.0, 455.0)
+			clampf(base_pos.x + off.x, -WorldLayoutScript.BACKPACK_CLAMP_X, WorldLayoutScript.BACKPACK_CLAMP_X),
+			clampf(base_pos.y + off.y, WorldLayoutScript.BACKPACK_CLAMP_MIN_Y, WorldLayoutScript.BACKPACK_CLAMP_MAX_Y)
 		)
 		var clear := true
 		for child in container.get_children():
@@ -155,7 +156,7 @@ func _collect_anchor_buckets(container: Node2D) -> Dictionary:
 				var desc: Variant = host.call("get_lore_anchor_descriptor")
 				if desc is Dictionary and not desc.is_empty():
 					var pos: Vector2 = desc.get("world_pos", Vector2.INF)
-					if absf(pos.x) <= 435.0 and pos.y >= -445.0 and pos.y <= 325.0:
+					if absf(pos.x) <= WorldLayoutScript.LETTER_HOST_MAX_X and pos.y >= WorldLayoutScript.LETTER_HOST_MIN_Y and pos.y <= WorldLayoutScript.LETTER_HOST_MAX_Y:
 						_add_bucket_item(buckets, desc)
 
 	for custom in _custom_anchors:

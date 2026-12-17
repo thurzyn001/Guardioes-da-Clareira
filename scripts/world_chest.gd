@@ -11,6 +11,7 @@ const OPEN_TEX := preload("res://assets/sprites/world_chest_open.png")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 const PlacementGridScript := preload("res://scripts/placement_grid.gd")
 const WorldKeyPromptScript := preload("res://scripts/world_key_prompt.gd")
+const SlotOpsScript := preload("res://scripts/slot_ops.gd")
 
 var slots: Array[Dictionary] = []
 var max_hp: int = 3
@@ -158,94 +159,22 @@ func get_slot(index: int) -> Dictionary:
 
 
 func add_item(item_id: String, amount: int = 1) -> int:
-	var data := Inventory.get_item_data(item_id)
-	if data == null or amount <= 0:
-		return amount
-	var remaining := amount
-	if data.max_stack > 1:
-		for i in range(CHEST_SLOTS):
-			if slots[i].get("item_id", "") == item_id:
-				var cur := int(slots[i].get("count", 0))
-				var space := data.max_stack - cur
-				if space > 0:
-					var add_n := mini(remaining, space)
-					slots[i]["count"] = cur + add_n
-					remaining -= add_n
-					if remaining <= 0:
-						break
-	if remaining > 0:
-		for i in range(CHEST_SLOTS):
-			if slots[i].is_empty():
-				var add_n := mini(remaining, data.max_stack)
-				slots[i] = {"item_id": item_id, "count": add_n}
-				remaining -= add_n
-				if remaining <= 0:
-					break
+	var remaining: int = SlotOpsScript.add_to_slots(slots, CHEST_SLOTS, item_id, amount, Inventory.get_item_data)
 	if remaining != amount:
 		chest_changed.emit()
 	return remaining
 
 
 func move_or_swap_internal(from_idx: int, to_idx: int) -> void:
-	if from_idx == to_idx or from_idx < 0 or from_idx >= CHEST_SLOTS or to_idx < 0 or to_idx >= CHEST_SLOTS:
-		return
-	if slots[from_idx].is_empty():
-		return
-	var src := slots[from_idx]
-	var dst := slots[to_idx]
-	if dst.is_empty():
-		slots[to_idx] = src
-		slots[from_idx] = {}
-	elif src.get("item_id", "") == dst.get("item_id", ""):
-		var data := Inventory.get_item_data(String(src.get("item_id", "")))
-		if data and data.max_stack > 1:
-			var space := data.max_stack - int(dst.get("count", 0))
-			if space > 0:
-				var moved := mini(int(src.get("count", 0)), space)
-				dst["count"] = int(dst.get("count", 0)) + moved
-				var left := int(src.get("count", 0)) - moved
-				slots[from_idx] = {} if left <= 0 else {"item_id": src["item_id"], "count": left}
-			else:
-				slots[to_idx] = src
-				slots[from_idx] = dst
-		else:
-			slots[to_idx] = src
-			slots[from_idx] = dst
-	else:
-		slots[to_idx] = src
-		slots[from_idx] = dst
-	chest_changed.emit()
+	if SlotOpsScript.move_or_merge_between(slots, from_idx, slots, to_idx, Inventory.get_item_data):
+		chest_changed.emit()
 
 
 func transfer_from_inventory(inv_idx: int, chest_idx: int) -> void:
 	if inv_idx < 0 or inv_idx >= Inventory.get_active_slot_count() or chest_idx < 0 or chest_idx >= CHEST_SLOTS:
 		return
-	var inv_slot := Inventory.slots[inv_idx]
-	if inv_slot.is_empty():
+	if not SlotOpsScript.move_or_merge_between(Inventory.slots, inv_idx, slots, chest_idx, Inventory.get_item_data):
 		return
-	var ch_slot := slots[chest_idx]
-	if ch_slot.is_empty():
-		slots[chest_idx] = inv_slot.duplicate(true)
-		Inventory.slots[inv_idx] = {}
-	elif inv_slot.get("item_id", "") == ch_slot.get("item_id", ""):
-		var data := Inventory.get_item_data(String(inv_slot.get("item_id", "")))
-		if data and data.max_stack > 1:
-			var space := data.max_stack - int(ch_slot.get("count", 0))
-			if space > 0:
-				var moved := mini(int(inv_slot.get("count", 0)), space)
-				ch_slot["count"] = int(ch_slot.get("count", 0)) + moved
-				var left := int(inv_slot.get("count", 0)) - moved
-				Inventory.slots[inv_idx] = {} if left <= 0 else {"item_id": inv_slot["item_id"], "count": left}
-			else:
-				slots[chest_idx] = inv_slot.duplicate(true)
-				Inventory.slots[inv_idx] = ch_slot.duplicate(true)
-		else:
-			slots[chest_idx] = inv_slot.duplicate(true)
-			Inventory.slots[inv_idx] = ch_slot.duplicate(true)
-	else:
-		slots[chest_idx] = inv_slot.duplicate(true)
-		Inventory.slots[inv_idx] = ch_slot.duplicate(true)
-
 	chest_changed.emit()
 	Inventory.inventory_changed.emit()
 	if inv_idx == Inventory.selected_hotbar_index:
@@ -255,32 +184,8 @@ func transfer_from_inventory(inv_idx: int, chest_idx: int) -> void:
 func transfer_to_inventory(chest_idx: int, inv_idx: int) -> void:
 	if chest_idx < 0 or chest_idx >= CHEST_SLOTS or inv_idx < 0 or inv_idx >= Inventory.get_active_slot_count():
 		return
-	var ch_slot := slots[chest_idx]
-	if ch_slot.is_empty():
+	if not SlotOpsScript.move_or_merge_between(slots, chest_idx, Inventory.slots, inv_idx, Inventory.get_item_data):
 		return
-	var inv_slot := Inventory.slots[inv_idx]
-	if inv_slot.is_empty():
-		Inventory.slots[inv_idx] = ch_slot.duplicate(true)
-		slots[chest_idx] = {}
-	elif ch_slot.get("item_id", "") == inv_slot.get("item_id", ""):
-		var data := Inventory.get_item_data(String(ch_slot.get("item_id", "")))
-		if data and data.max_stack > 1:
-			var space := data.max_stack - int(inv_slot.get("count", 0))
-			if space > 0:
-				var moved := mini(int(ch_slot.get("count", 0)), space)
-				inv_slot["count"] = int(inv_slot.get("count", 0)) + moved
-				var left := int(ch_slot.get("count", 0)) - moved
-				slots[chest_idx] = {} if left <= 0 else {"item_id": ch_slot["item_id"], "count": left}
-			else:
-				Inventory.slots[inv_idx] = ch_slot.duplicate(true)
-				slots[chest_idx] = inv_slot.duplicate(true)
-		else:
-			Inventory.slots[inv_idx] = ch_slot.duplicate(true)
-			slots[chest_idx] = inv_slot.duplicate(true)
-	else:
-		Inventory.slots[inv_idx] = ch_slot.duplicate(true)
-		slots[chest_idx] = inv_slot.duplicate(true)
-
 	chest_changed.emit()
 	Inventory.inventory_changed.emit()
 	if inv_idx == Inventory.selected_hotbar_index:
@@ -430,37 +335,17 @@ static func try_place_at(container: Node2D, player: Node2D, desired_pos: Vector2
 
 
 func export_save_state() -> Dictionary:
-	var exported_slots: Array = []
-	for i in range(CHEST_SLOTS):
-		if i < slots.size() and not slots[i].is_empty():
-			exported_slots.append({
-				"item_id": String(slots[i].get("item_id", "")),
-				"count": maxi(1, int(slots[i].get("count", 1))),
-			})
-		else:
-			exported_slots.append({})
 	return {
 		"pos": [global_position.x, global_position.y],
 		"hp": _hp,
-		"slots": exported_slots,
+		"slots": SlotOpsScript.export_slots(slots, CHEST_SLOTS),
 	}
 
 
 func import_save_state(data: Dictionary) -> void:
 	if data.is_empty():
 		return
-	slots.resize(CHEST_SLOTS)
-	for i in range(CHEST_SLOTS):
-		slots[i] = {}
-	var raw_slots: Variant = data.get("slots", [])
-	if raw_slots is Array:
-		for i in range(mini(CHEST_SLOTS, (raw_slots as Array).size())):
-			var entry: Variant = raw_slots[i]
-			if entry is Dictionary and not (entry as Dictionary).is_empty():
-				var item_id := String((entry as Dictionary).get("item_id", ""))
-				var count := int((entry as Dictionary).get("count", 0))
-				if count > 0 and Inventory.get_item_data(item_id) != null:
-					slots[i] = {"item_id": item_id, "count": count}
+	SlotOpsScript.import_slots(slots, CHEST_SLOTS, data.get("slots", []), func(id: String) -> bool: return Inventory.get_item_data(id) != null)
 	_hp = clampi(int(data.get("hp", max_hp)), 1, max_hp)
 	if _hp_bar_bg and _hp_bar_fill:
 		_hp_bar_bg.visible = _hp < max_hp and _hp > 0

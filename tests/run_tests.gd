@@ -1056,6 +1056,60 @@ func _test_full_e2e_gameplay_flow() -> void:
 	_inv.toggle_inventory(0)
 	_assert_true(not _inv.is_inventory_open, "Inventory toggles closed")
 
+	# Verify InventoryUI closes when clicking the dimmed backdrop
+	_inv.toggle_inventory(1)
+	_assert_true(_inv.is_inventory_open, "Inventory re-opens for backdrop close test")
+	var backdrop_click := InputEventMouseButton.new()
+	backdrop_click.button_index = MOUSE_BUTTON_LEFT
+	backdrop_click.pressed = true
+	inv_ui._on_inv_backdrop_gui_input(backdrop_click)
+	_assert_true(not _inv.is_inventory_open, "Clicking dimmed backdrop closes InventoryUI")
+
+	# Verify ChestModal adaptive sizing without backpack, full feedback, and backdrop click-to-close
+	var test_chest_script: GDScript = load("res://scripts/world_chest.gd")
+	var test_chest: Node2D = test_chest_script.new()
+	world.get_node("WorldObjects").add_child(test_chest)
+	test_chest.global_position = Vector2(96.0, -96.0)
+	inv_ui._chest_modal.open_for_chest(test_chest)
+	await process_frame
+	var chest_h_with_bp: float = inv_ui._chest_modal.get_panel_min_size().y
+	for extra_i in range(_inv.HOTBAR_SIZE, _inv.TOTAL_SLOTS):
+		_inv.slots[extra_i] = {}
+	_inv.slots[5] = {}
+	_inv.unequip_backpack()
+	await process_frame
+	var chest_h_no_bp: float = inv_ui._chest_modal.get_panel_min_size().y
+	_assert_true(chest_h_no_bp < chest_h_with_bp - 35.0, "ChestModal shrinks adaptively when backpack is unequipped (%s vs %s)" % [str(chest_h_no_bp), str(chest_h_with_bp)])
+	# Fill chest with non-stackable swords and verify quick-transfer full feedback
+	for ci in range(test_chest.CHEST_SLOTS):
+		test_chest.slots[ci] = {"item_id": "stone_sword", "count": 1}
+	_inv.slots[0] = {"item_id": "wood", "count": 2}
+	inv_ui._chest_modal._on_slot_clicked("inventory", 0)
+	_assert_true(inv_ui._chest_modal._feedback_lbl.visible and inv_ui._chest_modal._feedback_lbl.text == "Baú cheio!", "ChestModal shows 'Baú cheio!' feedback when quick-transfer target is full")
+	inv_ui._chest_modal._on_backdrop_gui_input(backdrop_click)
+	_assert_true(not inv_ui._chest_modal.is_open(), "Clicking dimmed backdrop closes ChestModal")
+	test_chest.queue_free()
+
+	# Verify CursorDot pulses only on left mouse click and NOT on pressing R (interact)
+	var cursor_dot := world.get_node_or_null("CursorDot")
+	_assert_true(cursor_dot != null, "Main scene contains CursorDot")
+	if cursor_dot:
+		cursor_dot._dot.visible = true
+		cursor_dot._dot.scale = Vector2.ONE
+		var key_r := InputEventKey.new()
+		key_r.keycode = KEY_R
+		key_r.pressed = true
+		cursor_dot._input(key_r)
+		_assert_true(cursor_dot._dot.scale.is_equal_approx(Vector2.ONE), "CursorDot does not pulse on R key press")
+		cursor_dot._input(backdrop_click)
+		_assert_true(cursor_dot._dot.scale.x > 1.2, "CursorDot pulses on left mouse click")
+
+	# Verify WorldLayout & ItemCatalog single-source constants
+	var wl: GDScript = load("res://scripts/world_layout.gd")
+	var ic: GDScript = load("res://scripts/item_catalog.gd")
+	_assert_eq(wl.NORTH_WALL_Y, -454.0, "WorldLayout exposes canonical NORTH_WALL_Y")
+	_assert_true(ic.build_registry().has("shell") and ic.build_registry().has("chest"), "ItemCatalog builds full item registry")
+
 	inv_ui._dev_music_panel.open_panel()
 	_assert_true(inv_ui._dev_music_panel.visible and inv_ui.is_cursor_ui_open(), "DevMusicPanel opens and reports cursor UI open")
 	var esc_music := InputEventAction.new()

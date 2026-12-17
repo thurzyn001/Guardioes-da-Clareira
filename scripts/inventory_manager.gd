@@ -11,6 +11,8 @@ signal inventory_reset
 
 const HOTBAR_SIZE := 6
 const TOTAL_SLOTS := 18
+const ItemCatalogScript := preload("res://scripts/item_catalog.gd")
+const SlotOpsScript := preload("res://scripts/slot_ops.gd")
 const STARTER_TOOLS: Array[String] = ["stone_sword", "stone_pickaxe", "stone_axe"]
 const EQUIPMENT_SLOTS: Array[String] = [
 	"off_hand",
@@ -335,18 +337,8 @@ func unequip_to_inventory_slot(eq_slot: String, to_index: int = -1) -> Dictionar
 
 
 func remove_from_slot(slot_index: int, amount: int = 1) -> bool:
-	if amount <= 0 or slot_index < 0 or slot_index >= get_active_slot_count():
+	if not SlotOpsScript.remove_from_slot_index(slots, get_active_slot_count(), slot_index, amount):
 		return false
-	var slot := slots[slot_index]
-	if slot.is_empty():
-		return false
-	var cur := int(slot.get("count", 0))
-	if cur < amount:
-		return false
-	if cur - amount <= 0:
-		slots[slot_index] = {}
-	else:
-		slots[slot_index]["count"] = cur - amount
 	inventory_changed.emit()
 	if slot_index == selected_hotbar_index:
 		selected_slot_changed.emit(selected_hotbar_index)
@@ -390,49 +382,7 @@ func give_starter_tools() -> Array[String]:
 
 
 func _register_default_items() -> void:
-	_register("stone_sword", "Espada de Pedra", "Corta grama do chão e causa dano em criaturas.", "res://assets/sprites/items/stone_sword.png", true, "sword", 1, "enemy", 2, 1)
-	_register("stone_pickaxe", "Picareta de Pedra", "Quebra apenas pedras e minérios.", "res://assets/sprites/items/stone_pickaxe.png", true, "pickaxe", 0, "rock", 2, 1)
-	_register("stone_axe", "Machado de Pedra", "Corta apenas árvores.", "res://assets/sprites/items/stone_axe.png", true, "axe", 0, "tree", 2, 1)
-	_register("wood", "Madeira", "Recurso obtido ao cortar árvores.", "res://assets/sprites/items/wood.png", false, "", 0, "", 0, 99)
-	_register("stone", "Pedra", "Recurso obtido ao quebrar rochas.", "res://assets/sprites/items/stone.png", false, "", 0, "", 0, 99)
-	_register("grass", "Grama", "Fibras de grama colhidas no chão com a espada.", "res://assets/sprites/items/grass.png", false, "", 0, "", 0, 99)
-	_register("sap", "Seiva", "Seiva dourada colhida de árvores da clareira.", "res://assets/sprites/items/sap.png", false, "", 0, "", 0, 99)
-	_register("stick", "Graveto", "Obtido de árvores ou refinado a partir de madeira.", "res://assets/sprites/items/stick.png", false, "", 0, "", 0, 99)
-	_register("shell", "Concha", "Uma concha lisa trazida pelas ondas da praia.", "res://assets/sprites/items/shell.png", false, "", 0, "", 0, 99)
-	_register("chest", "Baú", "Baú de madeira construído com 8 madeiras.", "res://assets/sprites/items/chest.png", false, "", 0, "", 0, 16, "", "chest")
-	_register("simple_torch", "Tocha Simples", "Fonte de luz feita com grama, seiva e gravetos (WIP).", "res://assets/sprites/items/simple_torch.png", false, "", 0, "", 0, 1)
-	_register("watcher_backpack", "Mochila do Vigia", "Expande o inventário para 3 fileiras.", "res://assets/sprites/starter_backpack.png", false, "", 0, "", 0, 1, "backpack")
-	_register("lore_letter", "Carta Deixada", "Registro poético deixado pelos vigias da clareira.", "res://assets/sprites/lore_letter.png", false, "", 0, "", 0, 1)
-
-
-func _register(
-	id: String,
-	display_name: String,
-	description: String,
-	icon_path: String,
-	is_tool: bool,
-	tool_kind: String,
-	base_damage: int,
-	bonus_target: String,
-	bonus_damage: int,
-	max_stack: int,
-	equip_slot: String = "",
-	placeable_kind: String = ""
-) -> void:
-	var item := ItemData.new()
-	item.id = id
-	item.display_name = display_name
-	item.description = description
-	item.icon = load(icon_path)
-	item.is_tool = is_tool
-	item.tool_kind = tool_kind
-	item.base_damage = base_damage
-	item.bonus_target = bonus_target
-	item.bonus_damage = bonus_damage
-	item.max_stack = max_stack
-	item.equip_slot = equip_slot
-	item.placeable_kind = placeable_kind
-	_registry[id] = item
+	_registry = ItemCatalogScript.build_registry()
 
 
 func get_item_data(item_id: String) -> ItemData:
@@ -440,18 +390,7 @@ func get_item_data(item_id: String) -> ItemData:
 
 
 func get_available_space_for(item_id: String) -> int:
-	var data := get_item_data(item_id)
-	if data == null:
-		return 0
-	var space := 0
-	var active_limit := get_active_slot_count()
-	for i in range(active_limit):
-		var slot := slots[i]
-		if slot.is_empty():
-			space += data.max_stack
-		elif slot.get("item_id", "") == item_id:
-			space += maxi(0, data.max_stack - int(slot.get("count", 0)))
-	return space
+	return SlotOpsScript.available_space(slots, get_active_slot_count(), item_id, get_item_data)
 
 
 func has_space_for(item_id: String, min_amount: int = 1) -> bool:
@@ -459,12 +398,7 @@ func has_space_for(item_id: String, min_amount: int = 1) -> bool:
 
 
 func get_item_count(item_id: String, include_equipment: bool = true) -> int:
-	var total := 0
-	var active_limit := get_active_slot_count()
-	for i in range(active_limit):
-		var slot := slots[i]
-		if slot.get("item_id", "") == item_id:
-			total += int(slot.get("count", 0))
+	var total: int = SlotOpsScript.count_in_slots(slots, get_active_slot_count(), item_id)
 	if include_equipment:
 		for eq_slot in EQUIPMENT_SLOTS:
 			if get_equipment_item_id(eq_slot) == item_id:
@@ -506,35 +440,7 @@ func toggle_inventory(force_open: int = -1) -> void:
 
 
 func add_item(item_id: String, amount: int = 1) -> int:
-	var data := get_item_data(item_id)
-	if data == null or amount <= 0:
-		return amount
-
-	var remaining := amount
-	var active_limit := get_active_slot_count()
-	# Stack onto existing slots first
-	if data.max_stack > 1:
-		for i in range(active_limit):
-			if slots[i].get("item_id", "") == item_id:
-				var current: int = slots[i]["count"]
-				var space := data.max_stack - current
-				if space > 0:
-					var to_add := mini(remaining, space)
-					slots[i]["count"] = current + to_add
-					remaining -= to_add
-					if remaining == 0:
-						break
-
-	# Fill empty slots
-	if remaining > 0:
-		for i in range(active_limit):
-			if slots[i].is_empty():
-				var to_add := mini(remaining, data.max_stack)
-				slots[i] = {"item_id": item_id, "count": to_add}
-				remaining -= to_add
-				if remaining == 0:
-					break
-
+	var remaining: int = SlotOpsScript.add_to_slots(slots, get_active_slot_count(), item_id, amount, get_item_data)
 	if remaining != amount:
 		inventory_changed.emit()
 	return remaining
@@ -576,39 +482,11 @@ func remove_item(item_id: String, amount: int) -> bool:
 
 
 func move_or_swap_slot(from_index: int, to_index: int) -> void:
-	if from_index == to_index:
-		return
 	var active_limit := get_active_slot_count()
 	if from_index < 0 or from_index >= active_limit or to_index < 0 or to_index >= active_limit:
 		return
-	if slots[from_index].is_empty():
+	if not SlotOpsScript.move_or_merge_between(slots, from_index, slots, to_index, get_item_data):
 		return
-
-	var from_slot := slots[from_index]
-	var to_slot := slots[to_index]
-
-	if to_slot.is_empty():
-		slots[to_index] = from_slot
-		slots[from_index] = {}
-	elif from_slot.get("item_id", "") == to_slot.get("item_id", ""):
-		var data := get_item_data(from_slot.get("item_id", ""))
-		if data and data.max_stack > 1:
-			var space: int = data.max_stack - int(to_slot["count"])
-			if space > 0:
-				var moved := mini(int(from_slot["count"]), space)
-				to_slot["count"] = int(to_slot["count"]) + moved
-				var leftover := int(from_slot["count"]) - moved
-				slots[from_index] = {} if leftover <= 0 else {"item_id": from_slot["item_id"], "count": leftover}
-			else:
-				slots[to_index] = from_slot
-				slots[from_index] = to_slot
-		else:
-			slots[to_index] = from_slot
-			slots[from_index] = to_slot
-	else:
-		slots[to_index] = from_slot
-		slots[from_index] = to_slot
-
 	inventory_changed.emit()
 	if from_index == selected_hotbar_index or to_index == selected_hotbar_index:
 		selected_slot_changed.emit(selected_hotbar_index)
@@ -717,15 +595,7 @@ func get_important_item_count(category_filter: String = "") -> int:
 
 
 func export_save_state() -> Dictionary:
-	var exported_slots: Array = []
-	for i in range(TOTAL_SLOTS):
-		if i < slots.size() and not slots[i].is_empty():
-			exported_slots.append({
-				"item_id": String(slots[i].get("item_id", "")),
-				"count": maxi(1, int(slots[i].get("count", 1))),
-			})
-		else:
-			exported_slots.append({})
+	var exported_slots: Array = SlotOpsScript.export_slots(slots, TOTAL_SLOTS)
 
 	var exported_eq: Dictionary = {}
 	var exported_eq_counts: Dictionary = {}
@@ -750,18 +620,7 @@ func import_save_state(data: Dictionary) -> void:
 	is_inventory_open = false
 	selected_hotbar_index = clampi(int(data.get("selected_hotbar_index", 0)), 0, HOTBAR_SIZE - 1)
 
-	slots.resize(TOTAL_SLOTS)
-	for i in range(TOTAL_SLOTS):
-		slots[i] = {}
-	var raw_slots: Variant = data.get("slots", [])
-	if raw_slots is Array:
-		for i in range(mini(TOTAL_SLOTS, (raw_slots as Array).size())):
-			var entry: Variant = raw_slots[i]
-			if entry is Dictionary and not (entry as Dictionary).is_empty():
-				var item_id := String((entry as Dictionary).get("item_id", ""))
-				var count := int((entry as Dictionary).get("count", 0))
-				if count > 0 and _registry.has(item_id):
-					slots[i] = {"item_id": item_id, "count": count}
+	SlotOpsScript.import_slots(slots, TOTAL_SLOTS, data.get("slots", []), func(id: String) -> bool: return _registry.has(id))
 
 	equipment.clear()
 	equipment_counts.clear()

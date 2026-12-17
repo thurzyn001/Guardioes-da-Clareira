@@ -5,12 +5,13 @@ extends PanelContainer
 
 signal objectives_changed
 
+const WorldLayoutScript := preload("res://scripts/world_layout.gd")
 const GOAL_GRASS: int = 2
 const GOAL_SAP: int = 1
 const GOAL_STICK: int = 2
 const LETTER_SPOT_RADIUS: float = 135.0
 const BACKPACK_SPOT_RADIUS: float = 135.0
-const GATE_POS := Vector2(0.0, -454.0)
+const GATE_POS := WorldLayoutScript.GATE_POS
 const GATE_SPOT_RADIUS: float = 175.0
 const GATE_SPOT_Y: float = -285.0
 const GATE_EXPLORE_RADIUS: float = 76.0

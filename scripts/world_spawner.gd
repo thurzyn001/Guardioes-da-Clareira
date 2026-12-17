@@ -5,6 +5,7 @@ const TREE_SCENE := preload("res://scenes/tree.tscn")
 const ROCK_SCENE := preload("res://scenes/rock.tscn")
 const GRASS_TUFT_SCENE := preload("res://scenes/grass_tuft.tscn")
 const LetterSpawnerScript := preload("res://scripts/lore_letter_spawner.gd")
+const WorldLayoutScript := preload("res://scripts/world_layout.gd")
 
 @export var target_trees: int = 24
 @export var target_rocks: int = 18
@@ -63,7 +64,7 @@ func _try_spawn_grass() -> void:
 	for _attempt in range(25):
 		var pos := Vector2(
 			_rng.randf_range(-spawn_half_extent, spawn_half_extent),
-			_rng.randf_range(-400.0, 324.0)
+			_rng.randf_range(WorldLayoutScript.MEADOW_SPAWN_MIN_Y, WorldLayoutScript.MEADOW_SPAWN_MAX_Y)
 		)
 		if _is_position_valid(pos, grass_min_spacing, player_safe_radius * 0.6, false):
 			var tuft := GRASS_TUFT_SCENE.instantiate()
@@ -106,7 +107,7 @@ func _find_free_position() -> Vector2:
 	for _attempt in range(30):
 		var candidate := Vector2(
 			_rng.randf_range(-spawn_half_extent, spawn_half_extent),
-			_rng.randf_range(-400.0, 324.0)
+			_rng.randf_range(WorldLayoutScript.MEADOW_SPAWN_MIN_Y, WorldLayoutScript.MEADOW_SPAWN_MAX_Y)
 		)
 		if _is_position_valid(candidate, min_spacing, player_safe_radius, true):
 			return candidate
@@ -115,9 +116,9 @@ func _find_free_position() -> Vector2:
 
 func _is_position_valid(candidate: Vector2, spacing: float, player_radius: float, check_physics: bool) -> bool:
 	# Keep the northern stone gate trail and southern beach/pier completely free of meadow biome props
-	if absf(candidate.x) < 42.0 and candidate.y < -310.0:
+	if absf(candidate.x) < WorldLayoutScript.GATE_TRAIL_CLEAR_HALF_X and candidate.y < WorldLayoutScript.GATE_TRAIL_CLEAR_MAX_Y:
 		return false
-	if candidate.y > 328.0 or (absf(candidate.x) < 42.0 and candidate.y > 295.0):
+	if candidate.y > WorldLayoutScript.MEADOW_MAX_Y or (absf(candidate.x) < WorldLayoutScript.PIER_APPROACH_CLEAR_HALF_X and candidate.y > WorldLayoutScript.PIER_APPROACH_MIN_Y):
 		return false
 
 	var tree := get_tree()

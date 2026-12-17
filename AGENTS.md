@@ -95,5 +95,6 @@ Co-authored-by: gemini-code-assist[bot] <176961590+gemini-code-assist[bot]@users
 - **Nico / Muse** (Meta): `meta-muse-ai <364578423+meta-muse-ai@users.noreply.github.com>`
 - **Gemini** (Google): `gemini-code-assist[bot] <176961590+gemini-code-assist[bot]@users.noreply.github.com>`
 - **Antigravity** (Google DeepMind): `antigravity-ai <antigravity-ai@users.noreply.github.com>`
+- **Codex** (OpenAI): `Codex <noreply@openai.com>`
 
 Se uma IA nova contribuir e ainda não estiver nesta lista nem nos créditos do `README.md`, adicione ela nos dois lugares no mesmo commit em que ela estrear. Credite apenas as IAs que realmente ajudaram naquele commit.

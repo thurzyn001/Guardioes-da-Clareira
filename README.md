@@ -117,5 +117,6 @@ Este projeto é desenvolvido com ajuda de IAs, e toda IA que contribui é credit
 - **Gemini** (Google) — vibecoding do protótipo inicial: gameplay, sistemas, arte, áudio e lore.
 - **Nico / Muse** (Meta) — auditoria do repositório, documentação (`README.md`, `AGENTS.md`, `ARCHITECTURE.md` e `TODO.md`) e sprites das ferramentas de pedra em pixel art 16x16.
 - **Antigravity** (Google DeepMind) — auditoria técnica, correções de bugs, modularização de `Player`/`AudioManager`/`PauseMenuController`, expansão de lore e objetivo inicial, suporte multi-resolução, tela de créditos e suíte de testes headless.
+- **Codex** (OpenAI) — auditoria do projeto e atualização do `TODO.md` com problemas encontrados e sugestões de correção.
 
 Quando uma nova IA passar a contribuir, ela entra nesta lista e passa a ser creditada nos commits com um trailer `Co-authored-by:`, como descrito no [AGENTS.md](AGENTS.md).

@@ -34,6 +34,23 @@ Prioridades:
 - [x] **P1 — Eliminar avisos de vazamento no encerramento (`ObjectDB` / recursos estáticos):** `AudioManager` evita iniciar playbacks em `headless`/driver `Dummy`, limpa caches estáticos (`GrassTuft.clear_shared_caches()`, `PlayerBackVisuals.clear_shared_caches()`) e encerra com `0` avisos de `ObjectDB` e `0` recursos em uso.
 - [ ] **P1 — Decidir visibilidade do painel rápido de música (`N` / `F8`) na build final:** definir se ele permanece como recurso oficial para jogadores ou fica restrito a modo dev/debug.
 - [x] **P2 — Evitar pulso do `CursorDot` ao apertar `R`:** em `scripts/cursor_dot.gd`, `_play_click_pulse()` agora dispara apenas em clique esquerdo do mouse (via `_input`) e centraliza a checagem de bloqueio em `InventoryUI.is_cursor_ui_open()` (incluindo `is_reading_sign`).
+- [ ] **P1 — Completar a persistência do estado do mundo nos saves:** `SaveManager._export_world_state()` percorre apenas filhos diretos de `WorldObjects` e não grava pickups no chão; recursos e conchas criados dentro de `SouthBeachBorder` também ficam fora do save. Ao carregar, itens dropados podem sumir e recursos costeiros podem reaparecer no estado inicial.
+  - Incluir pickups no estado salvo, inclusive itens dropados pelo jogador, e restaurar cada pilha com quantidade e posição.
+  - Persistir o estado dos recursos costeiros e conchas (coletado/quebrado/aguardando respawn), coordenando exportação/importação com `SouthBeachBorder` para evitar duplicação.
+  - Preservar respawns pendentes da clareira ou definir uma regra explícita de respawn ao carregar; hoje o `WorldSpawner` pula a população inicial em saves com estado de mundo, mas não restaura timers pendentes.
+  - Cobrir com testes: dropar item → salvar → carregar; coletar concha/quebrar recurso costeiro → salvar → carregar; destruir recurso da clareira → salvar antes do respawn → carregar.
+- [ ] **P1 — Tornar o crafting transacional quando o inventário está cheio:** `CraftingCatalog.try_craft()` pode contar ingredientes equipados na Mão Esquerda como espaço liberado, consumir esses materiais e ignorar o restante retornado por `add_item()` quando a recompensa não couber.
+  - Calcular o espaço da recompensa após simular o consumo real dos ingredientes, incluindo itens no `off_hand`.
+  - Só confirmar a receita quando todos os ingredientes forem removidos e toda a recompensa puder ser guardada; caso contrário, cancelar sem alterar os materiais.
+  - Cobrir com testes o inventário cheio com ingredientes na Mão Esquerda e ingredientes divididos entre pilhas.
+- [ ] **P2 — Reduzir o custo da `PlacementGrid` enquanto o jogador segura um item colocável:** a grade recalcula as células válidas a cada quadro e repete consultas de grupos e colisões.
+  - Atualizar a grade quando o jogador mudar de célula, o item equipado mudar ou objetos relevantes do mundo forem colocados/removidos.
+  - Medir o custo com muitos objetos antes e depois da otimização; filtrar células por distância e limites antes de consultar grupos e física.
+- [ ] **P2 — Sincronizar documentação e detalhes da suíte:** `docs/GAME_DESIGN.md` ainda cita `user://savegame.json`; `ARCHITECTURE.md` informa cinco componentes de jogador, mas enumera sete e omite `PlayerBackpackRummage`; os rótulos de progresso do runner alternam entre `1/7` e `9/9`.
+  - Atualizar o caminho do save para `user://saves/*.json` e revisar a contagem/lista de componentes em `ARCHITECTURE.md`.
+  - Padronizar os rótulos de progresso para as nove seções executadas em `tests/run_tests.gd`.
+  - Validar `schema_version` ao ler saves e definir mensagens/fallbacks para versões desconhecidas ou antigas antes de mudar o formato.
+- [ ] **P2 — Revisar contadores extras nas abas de inventário:** a aba **Objetivos** mostra totais de objetivos e a aba **Importantes** mostra quantidade de cartas; confirmar se esses resumos são necessários conforme a regra de UI enxuta do projeto.
 
 ---
 
@@ -56,8 +73,8 @@ Prioridades:
   - Remover o bloqueio `wip` da receita da **Tocha Simples** no `CraftingCatalog`.
   - Adicionar iluminação real (`PointLight2D` + `CanvasModulate`) funcionando tanto na **mão principal** quanto na **Mão Esquerda (`off_hand`)**, permitindo carregar luz na mão esquerda enquanto usa ferramentas na direita.
   - Liberar a travessia do portão norte quando o jogador estiver com fonte de luz acesa (substituindo o bloqueio atual de aviso).
-- [x] **P1 — Implementar sistema de Save (`SaveManager` em `user://saves/*.json`):**
-  - Persiste posição/direção/stamina do jogador, slots do inventário, equipamentos (`off_hand`, `backpack`, etc.), cartas/itens importantes, objetivos concluídos, estado de `IntroSequence`, recursos/cartas/mochila restantes e **baús colocados no mundo com seus itens**.
+- [x] **P1 — Implementar sistema-base de Save (`SaveManager` em `user://saves/*.json`):**
+  - Persiste posição/direção/stamina do jogador, slots do inventário, equipamentos (`off_hand`, `backpack`, etc.), cartas/itens importantes, objetivos concluídos, estado de `IntroSequence`, recursos e cartas da clareira e **baús colocados no mundo com seus itens**. A persistência de pickups, recursos costeiros e respawns pendentes segue aberta na seção de bugs acima.
   - Inclui tela de **Saves** (`SaveSlotsPanel`) com nome, data e hora de criação, **Continuar**, **Editar** nome, **Deletar** com confirmação, botão **Continuar** rápido no Menu Principal e **Salvar Jogo** + auto-save na Pausa.
 - [ ] **P1 — Progressão além do muro (*O Bosque Sem Sol*):** criar trilha norte, **Santuários Apagados** para reacender com resina/seiva, tensão ambiental com os **Espreitadores da Penumbra** (olhos amarelos reativos à luz e movimento) e mais cartas de lore.
 - [ ] **P1 — Expandir crafting e construções (`docs/GAME_DESIGN.md`):** implementar **Fogueira Aconchegante** (descanso rápido + save manual), **Lanterna de Vigia** (recarregável com seiva), **Poste de Lanterna** (expande zona segura usando `PlacementGrid`) e **Bancada de Pedra**.

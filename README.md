@@ -58,8 +58,8 @@ Você controla um pequeno personagem de cabelo azul despertando em uma clareira 
 ### Passo a passo
 
 ```bash
-git clone https://github.com/thurzyn001/GuardioesDaClareira.git
-cd GuardioesDaClareira
+git clone https://github.com/thurzyn001/Guardioes-da-Clareira.git
+cd Guardioes-da-Clareira
 ```
 
 No Windows, é só dar dois cliques em **`abrir-godot.bat`** na raiz do projeto: ele encontra o Godot 4.8 instalado via winget e abre o editor já com o projeto. Depois pressione **F5** para jogar.

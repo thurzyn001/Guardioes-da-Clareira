@@ -67,7 +67,7 @@ func refresh_now() -> void:
 		_deactivate()
 		return
 	var tree := get_tree()
-	if tree == null or tree.paused or Inventory.is_inventory_open:
+	if tree == null or tree.paused or Inventory.is_inventory_open or (MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()):
 		_deactivate()
 		return
 	if _player.get("is_reading_sign") == true or _player.get("is_in_cutscene") == true or _player.get("is_using_chest") == true:
@@ -161,9 +161,13 @@ static func can_place_at(context_node: Node2D, player: Node2D, world_center: Vec
 	if WorldLayoutScript.is_in_north_gate_corridor(world_center):
 		return false
 
-	# Keep clear of trees, rocks, grass tufts, chests, lore signs, and starter backpacks
+	# Keep clear of trees, rocks, grass tufts, chests, lore signs, starter backpacks, and remote players
 	var tree := context_node.get_tree()
 	if tree:
+		for rnode in tree.get_nodes_in_group("remote_players"):
+			if rnode is Node2D and is_instance_valid(rnode) and rnode != player:
+				if (rnode as Node2D).global_position.distance_to(world_center) < MIN_PLAYER_DIST:
+					return false
 		for group_name in GROUP_CLEARANCES.keys():
 			var min_clear := float(GROUP_CLEARANCES[group_name])
 			for node in tree.get_nodes_in_group(String(group_name)):

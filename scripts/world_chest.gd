@@ -13,11 +13,13 @@ const PlacementGridScript := preload("res://scripts/placement_grid.gd")
 const WorldKeyPromptScript := preload("res://scripts/world_key_prompt.gd")
 const SlotOpsScript := preload("res://scripts/slot_ops.gd")
 
+var net_id: String = ""
 var slots: Array[Dictionary] = []
 var max_hp: int = 3
 var _hp: int = 3
 var _is_breaking: bool = false
 var _is_open: bool = false
+var _applying_network_slots: bool = false
 var _player_near: bool = false
 var _pulse_time: float = 0.0
 
@@ -97,6 +99,7 @@ func _process(delta: float) -> void:
 		_is_open
 		or Inventory.is_inventory_open
 		or get_tree().paused
+		or (MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking())
 		or player.get("is_reading_sign") == true
 		or player.get("is_in_cutscene") == true
 		or player.get("is_using_chest") == true
@@ -106,7 +109,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _is_breaking or _is_open or not _player_near or Inventory.is_inventory_open or get_tree().paused:
+	if _is_breaking or _is_open or not _player_near or Inventory.is_inventory_open or get_tree().paused or (MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()):
 		return
 	var player := get_tree().get_first_node_in_group("player")
 	if player and (player.get("is_reading_sign") == true or player.get("is_in_cutscene") == true or player.get("is_using_chest") == true):
@@ -142,7 +145,12 @@ func set_lid_open(open_state: bool) -> void:
 
 
 func open_chest() -> void:
-	if _is_breaking or _is_open:
+	if _is_breaking:
+		return
+	if MultiplayerManager and MultiplayerManager.is_in_game() and not net_id.is_empty():
+		MultiplayerManager.request_open_chest(net_id)
+		return
+	if _is_open:
 		return
 	var tree := get_tree()
 	if tree == null:
@@ -150,6 +158,19 @@ func open_chest() -> void:
 	var modal := tree.get_first_node_in_group("chest_modal")
 	if modal and modal.has_method("open_for_chest"):
 		modal.call("open_for_chest", self)
+
+
+func _emit_chest_changed_and_sync() -> void:
+	chest_changed.emit()
+	if not _applying_network_slots and MultiplayerManager and MultiplayerManager.is_in_game() and not net_id.is_empty():
+		MultiplayerManager.sync_chest_slots(net_id, slots)
+
+
+func apply_network_slots(raw_slots: Array) -> void:
+	_applying_network_slots = true
+	SlotOpsScript.import_slots(slots, CHEST_SLOTS, raw_slots, func(id: String) -> bool: return Inventory.get_item_data(id) != null)
+	_applying_network_slots = false
+	chest_changed.emit()
 
 
 func get_slot(index: int) -> Dictionary:
@@ -161,13 +182,13 @@ func get_slot(index: int) -> Dictionary:
 func add_item(item_id: String, amount: int = 1) -> int:
 	var remaining: int = SlotOpsScript.add_to_slots(slots, CHEST_SLOTS, item_id, amount, Inventory.get_item_data)
 	if remaining != amount:
-		chest_changed.emit()
+		_emit_chest_changed_and_sync()
 	return remaining
 
 
 func move_or_swap_internal(from_idx: int, to_idx: int) -> void:
 	if SlotOpsScript.move_or_merge_between(slots, from_idx, slots, to_idx, Inventory.get_item_data):
-		chest_changed.emit()
+		_emit_chest_changed_and_sync()
 
 
 func transfer_from_inventory(inv_idx: int, chest_idx: int) -> void:
@@ -175,7 +196,7 @@ func transfer_from_inventory(inv_idx: int, chest_idx: int) -> void:
 		return
 	if not SlotOpsScript.move_or_merge_between(Inventory.slots, inv_idx, slots, chest_idx, Inventory.get_item_data):
 		return
-	chest_changed.emit()
+	_emit_chest_changed_and_sync()
 	Inventory.inventory_changed.emit()
 	if inv_idx == Inventory.selected_hotbar_index:
 		Inventory.selected_slot_changed.emit(Inventory.selected_hotbar_index)
@@ -186,7 +207,7 @@ func transfer_to_inventory(chest_idx: int, inv_idx: int) -> void:
 		return
 	if not SlotOpsScript.move_or_merge_between(slots, chest_idx, Inventory.slots, inv_idx, Inventory.get_item_data):
 		return
-	chest_changed.emit()
+	_emit_chest_changed_and_sync()
 	Inventory.inventory_changed.emit()
 	if inv_idx == Inventory.selected_hotbar_index:
 		Inventory.selected_slot_changed.emit(Inventory.selected_hotbar_index)
@@ -228,17 +249,24 @@ func quick_transfer_to_inventory(chest_idx: int) -> bool:
 		slots[chest_idx] = {}
 	else:
 		slots[chest_idx]["count"] = rem
-	chest_changed.emit()
+	_emit_chest_changed_and_sync()
 	return true
 
 
 func take_hit(tool_item: ItemData, hit_origin: Vector2) -> void:
 	if _is_breaking:
 		return
+	if MultiplayerManager and MultiplayerManager.is_host() and not net_id.is_empty() and MultiplayerManager.is_chest_locked(net_id):
+		AudioManager.play_sfx("clink_immune", 0.08, -4.0)
+		_play_hit_nudge(hit_origin, 1.0)
+		MultiplayerManager.notify_host_entity_hit(net_id, _hp, hit_origin, true, false)
+		return
 	var is_axe := tool_item != null and tool_item.is_tool and tool_item.tool_kind == "axe"
 	if not is_axe:
 		AudioManager.play_sfx("clink_immune", 0.08, -4.0)
 		_play_hit_nudge(hit_origin, 1.2)
+		if MultiplayerManager and MultiplayerManager.is_host() and not net_id.is_empty():
+			MultiplayerManager.notify_host_entity_hit(net_id, _hp, hit_origin, true, false)
 		return
 
 	_hp = maxi(0, _hp - 1)
@@ -250,8 +278,54 @@ func take_hit(tool_item: ItemData, hit_origin: Vector2) -> void:
 	if _hp <= 0:
 		AudioManager.play_sfx("tree_break", 0.06, -1.0)
 		_break_chest()
+		if MultiplayerManager and MultiplayerManager.is_host() and not net_id.is_empty():
+			MultiplayerManager.notify_host_entity_hit(net_id, 0, hit_origin, false, true)
 	else:
 		AudioManager.play_sfx("axe_wood", 0.08, -2.0)
+		if MultiplayerManager and MultiplayerManager.is_host() and not net_id.is_empty():
+			MultiplayerManager.notify_host_entity_hit(net_id, _hp, hit_origin, false, false)
+
+
+func apply_network_hit(new_hp: int, hit_origin: Vector2, was_immune: bool) -> void:
+	if _is_breaking:
+		return
+	if was_immune:
+		AudioManager.play_sfx("clink_immune", 0.08, -4.0)
+		_play_hit_nudge(hit_origin, 1.2)
+		return
+	_hp = clampi(new_hp, 0, max_hp)
+	if _hp_bar_bg and _hp_bar_fill:
+		_hp_bar_bg.visible = _hp > 0 and _hp < max_hp
+		_hp_bar_fill.size.x = floorf(12.0 * float(_hp) / float(maxi(1, max_hp)))
+	_play_hit_nudge(hit_origin, 2.4)
+	AudioManager.play_sfx("axe_wood", 0.08, -2.0)
+
+
+func apply_network_break() -> void:
+	if _is_breaking:
+		return
+	_is_breaking = true
+	if _hp_bar_bg:
+		_hp_bar_bg.visible = false
+	if _prompt_label:
+		_prompt_label.visible = false
+	var tree := get_tree()
+	if tree:
+		var modal := tree.get_first_node_in_group("chest_modal")
+		if modal and modal.has_method("close_if_chest"):
+			modal.call("close_if_chest", self)
+	for child in get_children():
+		if child is CollisionShape2D:
+			(child as CollisionShape2D).set_deferred("disabled", true)
+	AudioManager.play_sfx("tree_break", 0.06, -1.0)
+	broken.emit(self)
+	if is_inside_tree() and _sprite:
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(_sprite, "scale", Vector2(1.2, 0.25), 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tw.tween_property(_sprite, "modulate:a", 0.0, 0.15)
+		tw.finished.connect(queue_free)
+	else:
+		queue_free()
 
 
 func _play_hit_nudge(hit_origin: Vector2, strength: float) -> void:
@@ -297,13 +371,18 @@ func _break_chest() -> void:
 			slots[i] = {}
 
 	var container := get_parent()
+	var use_mp_host := MultiplayerManager != null and MultiplayerManager.is_host() and MultiplayerManager.is_in_game()
 	if container:
 		for i in range(drops.size()):
-			var pickup := PICKUP_SCENE.instantiate()
-			pickup.global_position = global_position + Vector2(randf_range(-4.0, 4.0), randf_range(-3.0, 3.0))
+			var drop_pos := global_position + Vector2(randf_range(-4.0, 4.0), randf_range(-3.0, 3.0))
 			var angle := (TAU / float(maxi(1, drops.size()))) * float(i) + randf_range(-0.35, 0.35)
-			pickup.setup(String(drops[i]["item_id"]), int(drops[i]["count"]), Vector2.from_angle(angle), 0.35)
-			container.call_deferred("add_child", pickup)
+			if use_mp_host:
+				MultiplayerManager.spawn_authoritative_pickup(String(drops[i]["item_id"]), int(drops[i]["count"]), drop_pos, Vector2.from_angle(angle), 0.35)
+			else:
+				var pickup := PICKUP_SCENE.instantiate()
+				pickup.global_position = drop_pos
+				pickup.setup(String(drops[i]["item_id"]), int(drops[i]["count"]), Vector2.from_angle(angle), 0.35)
+				container.call_deferred("add_child", pickup)
 
 	broken.emit(self)
 	if is_inside_tree() and _sprite:

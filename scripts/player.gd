@@ -67,6 +67,7 @@ var _is_teetering: bool = false
 var _water_fear_cooldown: float = 0.0
 var _water_fear_timer: float = 0.0
 var _water_fear_tween: Tween = null
+var _mp_sync_timer: float = 0.0
 
 var _stamina_ctrl := StaminaComp.new()
 var _movement := MovementComp.new()
@@ -80,6 +81,7 @@ var _placement_grid: PlacementGrid
 
 func _ready() -> void:
 	add_to_group("player")
+	add_to_group("players")
 	motion_mode = MOTION_MODE_FLOATING
 
 	_stamina_ctrl.setup(max_stamina)
@@ -137,7 +139,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Inventory.is_inventory_open or is_reading_sign or is_in_cutscene or is_using_chest or get_tree().paused:
+	var mp_blocked := MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()
+	if Inventory.is_inventory_open or is_reading_sign or is_in_cutscene or is_using_chest or mp_blocked or get_tree().paused:
 		return
 	if event is InputEventMouseButton and event.pressed and event.ctrl_pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -177,8 +180,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		var equipped := Inventory.get_equipped_item()
 		if equipped != null and not equipped.placeable_kind.is_empty():
 			var target_pos := get_global_mouse_position() if event is InputEventMouseButton else (global_position + Vector2(0.0, 22.0))
-			if equipped.placeable_kind == "chest" and try_place_equipped_chest(target_pos) == null:
-				AudioManager.play_sfx("clink_immune", 0.08, -8.0)
+			if equipped.placeable_kind == "chest":
+				if MultiplayerManager and MultiplayerManager.is_multiplayer_active():
+					var snapped := PlacementGridScript.snap_to_cell_center(target_pos)
+					var world_objs := get_parent().get_node_or_null("WorldObjects") as Node2D
+					if world_objs == null:
+						world_objs = get_parent() as Node2D
+					if world_objs and PlacementGridScript.can_place_at(world_objs, self, snapped, "chest"):
+						MultiplayerManager.request_place_chest(snapped, Inventory.selected_hotbar_index)
+					else:
+						AudioManager.play_sfx("clink_immune", 0.08, -8.0)
+				elif try_place_equipped_chest(target_pos) == null:
+					AudioManager.play_sfx("clink_immune", 0.08, -8.0)
 			get_viewport().set_input_as_handled()
 			return
 		_start_action()
@@ -198,7 +211,8 @@ func try_place_equipped_chest(target_pos: Vector2) -> Node2D:
 
 
 func toggle_sit() -> void:
-	if Inventory.is_inventory_open or get_tree().paused or _is_acting:
+	var mp_blocked := MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()
+	if Inventory.is_inventory_open or get_tree().paused or mp_blocked or _is_acting:
 		return
 	if _movement.is_airborne() or _anim.special_state != SpecialState.NONE:
 		return
@@ -258,7 +272,8 @@ func _physics_process(delta: float) -> void:
 		if _anim.action_timer <= 0.0:
 			_is_acting = false
 
-	if Inventory.is_inventory_open or is_reading_sign or is_in_cutscene or is_using_chest:
+	var mp_menu_open := MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()
+	if Inventory.is_inventory_open or is_reading_sign or is_in_cutscene or is_using_chest or mp_menu_open:
 		collision_mask = _movement.get_collision_mask()
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
 		move_and_slide()
@@ -279,6 +294,7 @@ func _physics_process(delta: float) -> void:
 			and not is_in_cutscene
 			and not is_reading_sign
 			and not is_using_chest
+			and not mp_menu_open
 			and not _movement.is_airborne()
 		)
 		_rummage.update(delta, rummaging, _anim.get_dir_name(), anim_sprite.flip_h)
@@ -287,6 +303,7 @@ func _physics_process(delta: float) -> void:
 		_update_rest_tool_pose(delta, false)
 		_update_back_visuals(delta, false, rummaging, is_in_cutscene and String(anim_sprite.animation).begins_with("sleep_"))
 		_update_floating_widgets()
+		_tick_multiplayer_sync(delta, false, rummaging)
 		return
 
 	_rummage.update(delta, false, _anim.get_dir_name(), anim_sprite.flip_h)
@@ -413,6 +430,7 @@ func _physics_process(delta: float) -> void:
 
 	_update_back_visuals(delta, is_moving)
 	_update_floating_widgets()
+	_tick_multiplayer_sync(delta, is_moving, false)
 
 
 func _trigger_bonk(push_normal: Vector2, impact_dir: Vector2, hit_node: Node) -> void:
@@ -558,6 +576,7 @@ func _process_special_state(delta: float) -> void:
 	_fx.set_particles(_movement.land_dust_timer > 0.0, false, emit_dirt)
 	_update_back_visuals(delta, false, false, true)
 	_update_floating_widgets()
+	_tick_multiplayer_sync(delta, false, false)
 
 	_anim.special_timer -= delta
 	if _anim.special_timer <= 0.0:
@@ -669,6 +688,9 @@ func _start_action() -> void:
 	anim_sprite.scale = Vector2.ONE
 	_anim.play_state_anim(anim_sprite, "action", true)
 	_tools.play_tool_swing(aim_dir, _movement.z_height)
+	if MultiplayerManager and MultiplayerManager.is_in_game():
+		var eq := Inventory.get_equipped_item()
+		MultiplayerManager.send_local_player_swing(aim_dir, _movement.z_height, eq.id if eq else "")
 	_apply_hit_on_impact()
 
 
@@ -677,17 +699,68 @@ func _apply_hit_on_impact() -> void:
 	if not is_inside_tree() or get_tree() == null:
 		return
 	var equipped := Inventory.get_equipped_item()
+	var tool_id := equipped.id if equipped else ""
+	var is_mp_client := MultiplayerManager != null and MultiplayerManager.is_client() and MultiplayerManager.is_in_game()
 	var hit_any := false
 	for body in hitbox.get_overlapping_bodies():
 		if body is Harvestable or body is WorldChest:
-			body.take_hit(equipped, global_position)
-			hit_any = true
+			if is_mp_client:
+				var nid := String(body.get("net_id"))
+				if not nid.is_empty():
+					MultiplayerManager.request_hit_entity(nid, tool_id, global_position)
+					hit_any = true
+			else:
+				body.take_hit(equipped, global_position)
+				hit_any = true
 	if equipped != null and equipped.is_tool and equipped.tool_kind == "sword":
 		for area in hitbox.get_overlapping_areas():
-			if area is GrassTuft and area.cut_with_sword(global_position):
-				hit_any = true
+			if area is GrassTuft:
+				if is_mp_client:
+					var gnid := String(area.get("net_id"))
+					if not gnid.is_empty():
+						MultiplayerManager.request_cut_grass(gnid, global_position)
+						hit_any = true
+				elif area.cut_with_sword(global_position):
+					hit_any = true
 	if hit_any:
 		_consume_stamina(hit_stamina_cost)
+
+
+func _tick_multiplayer_sync(delta: float, is_moving: bool, is_rummaging: bool) -> void:
+	if MultiplayerManager == null or not MultiplayerManager.is_in_game():
+		return
+	_mp_sync_timer -= delta
+	if _mp_sync_timer > 0.0:
+		return
+	_mp_sync_timer = 0.05
+	var flags := 0
+	if is_moving:
+		flags |= 1
+	if _is_running:
+		flags |= 2
+	if _is_crouching:
+		flags |= 4
+	if _is_sitting:
+		flags |= 8
+	if _is_sleeping:
+		flags |= 16
+	if is_rummaging:
+		flags |= 32
+	if Inventory.has_backpack_equipped():
+		flags |= 64
+	if _is_acting:
+		flags |= 128
+	var eq := Inventory.get_equipped_item()
+	MultiplayerManager.send_local_player_state({
+		"pos": global_position,
+		"z": _movement.z_height,
+		"sector": _anim.body_sector,
+		"anim": String(anim_sprite.animation) if anim_sprite else "idle_down",
+		"flip_h": anim_sprite.flip_h if anim_sprite else false,
+		"flags": flags,
+		"main_item": eq.id if eq else "",
+		"off_item": Inventory.get_equipment_item_id("off_hand"),
+	})
 
 
 func _on_animation_finished() -> void:

@@ -102,7 +102,8 @@ func _process(delta: float) -> void:
 	else:
 		var dist := player.global_position.distance_to(global_position)
 		var reading_letter: bool = player.get("is_reading_sign") == true or player.get("is_in_cutscene") == true or player.get("is_using_chest") == true
-		_player_near = dist <= 38.0 and not Inventory.is_inventory_open and not get_tree().paused and not reading_letter
+		var mp_blocked := MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()
+		_player_near = dist <= 38.0 and not Inventory.is_inventory_open and not get_tree().paused and not mp_blocked and not reading_letter
 		var mouse_hovering := false
 		if _player_near and _sprite:
 			mouse_hovering = get_global_mouse_position().distance_to(_sprite.global_position) <= 14.0
@@ -115,7 +116,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_collected or Inventory.is_inventory_open or get_tree().paused or not _player_near:
+	if is_collected or Inventory.is_inventory_open or get_tree().paused or (MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()) or not _player_near:
 		return
 
 	var player := get_tree().get_first_node_in_group("player")

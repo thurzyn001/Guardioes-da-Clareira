@@ -23,7 +23,8 @@ Você controla um pequeno personagem de cabelo azul despertando em uma clareira 
 - Floresta profunda ao norte (muro de pedra, lanternas, 4 cartas poéticas com a *Carta do Portão* junto à entrada norte, leitor em pergaminho, setas de localização e objetivos dinâmicos) e **praia ao sul** (`SouthBeachBorder`) com transição de grama para areia, **rochedos laterais** (`SeaCliffLeft`/`SeaCliffRight`), **farol** no alto do rochedo esquerdo com **escada quebrada** inspecionável (conserto futuro WIP), ondas com ritmo irregular e ciclo completo (*formar → enrolar → subir na areia → recuar*) + impactos mais fortes com spray e áudio exclusivo nos rochedos (controláveis pelo canal dedicado **Mar** no menu de Áudio), coqueiros (com folhas de palmeira caindo)/pedras costeiras/capim-da-praia quebráveis, conchas coletáveis (`shell`), **mini porto de madeira** caminhável com **barco quebrado** inspecionável (conserto futuro WIP), reação de medo da água (*"eu não sei nadar!"*), easter egg do **Wilson** e **Carta na Garrafa** de um náufrago em posições aleatórias, prompts de interação em pixel art pura (`WorldKeyPrompt`) e fauna costeira (**caranguejos**, **peixinhos** e **gaivotas**)
 - Player de música com 10 faixas, modos de reprodução, normalização de volume e painel de sons
 - Sons ambientes e efeitos sonoros com controle anti-empilhamento
-- Menu principal compacto (**Novo Jogo**, **Continuar** visível apenas quando existem saves para listar/selecionar/editar/deletar com data e hora de criação, **Opções** e **Sair**) e pausa compacta (com **Salvar Jogo** manual e salvamento automático ao sair), com **Áudio**, **Vídeo**, **Controles** e **Créditos** unificados em um painel com abas no estilo do inventário
+- Menu principal compacto (**Novo Jogo**, **Continuar** visível apenas quando existem saves para listar/selecionar/editar/deletar com data e hora de criação, **Multiplayer**, **Opções** e **Sair**) e pausa compacta (com **Salvar Jogo** manual e salvamento automático ao sair; em multiplayer, pausa local sem congelar a sala e subpainel **Sala**), com **Áudio**, **Vídeo**, **Controles** e **Créditos** unificados em um painel com abas no estilo do inventário
+- **Modo Multiplayer Co-op (até 4 jogadores):** o Host cria uma sala (com novo mundo ou save existente) e gera um **código de convite** (`XXXX-XXXX-XXXXX`) copiável para convidar até **3 amigos** via ENet UDP (`24565–24584`). Sincroniza jogadores remotos (movimento, animações, ferramentas, mochila e balão de sono), recursos da clareira e praia, coleta atômica sem duplicação de itens, baús com trava exclusiva para quem está usando (destravamento automático em desconexão), descoberta compartilhada de cartas/garrafa e proteção de saves locais para convidados
 - Três modos de exibição (**Janela**, **Janela em Tela Cheia** e **Tela Cheia**) com seleção de tamanhos predefinidos e persistência
 - Escalonamento responsivo (`expand`, mínimo `640×360`) e exportação para Windows
 - Suíte automatizada de testes headless (`tests/run_tests.gd`)
@@ -72,6 +73,13 @@ godot --path .
 
 A cena inicial é `scenes/main_menu.tscn`.
 
+### Multiplayer Co-op (Host + até 3 convidados)
+
+1. O **Host** abre **Multiplayer → Criar Sala**, escolhe seu nome e seleciona um mundo novo ou save existente, clicando em **Criar Sala**.
+2. Copie o **código de convite** (`XXXX-XXXX-XXXXX`) no lobby (ou a qualquer momento durante o jogo em **Esc → Sala**) e envie para até **3 amigos**.
+3. Os convidados abrem **Multiplayer → Entrar**, colam o código e entram no lobby; o Host clica em **Iniciar** (novos jogadores também podem entrar com a partida já em andamento).
+4. Funciona diretamente na mesma máquina, em rede local (**LAN**) ou via VPN virtual (como Radmin VPN, ZeroTier ou Tailscale). Para conexões diretas pela internet sem VPN, encaminhe a porta UDP `24565` (faixa automática `24565–24584`) no roteador do Host.
+
 ### Testes automatizados
 
 Para rodar a suíte headless de testes unitários, regressões e fluxo ponta a ponta:
@@ -106,7 +114,7 @@ Para entender como os sistemas se conectam, veja [ARCHITECTURE.md](ARCHITECTURE.
 
 ## Estado do projeto
 
-Este é um protótipo em desenvolvimento ativo. Ainda há bugs, animações e sprites para melhorar, além de features e lore para expandir. O jogo já conta com sistema de saves nomeados em `user://saves/` (persistindo jogador, inventário, equipamentos, cartas, objetivos e baús colocados no mundo), além da persistência das configurações de áudio e vídeo/tela.
+Este é um protótipo em desenvolvimento ativo. Ainda há bugs, animações e sprites para melhorar, além de features e lore para expandir. O jogo já conta com modo multiplayer co-op para até 4 jogadores por código de sala, sistema de saves nomeados em `user://saves/` (persistindo jogador, inventário, equipamentos, cartas, objetivos e baús colocados no mundo), além da persistência das configurações de áudio, vídeo/tela e apelido multiplayer.
 
 ## Créditos
 

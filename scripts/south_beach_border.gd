@@ -173,7 +173,8 @@ func _ready() -> void:
 	_build_water_and_pier_colliders()
 	_build_sea_cliffs()
 	_build_mini_pier()
-	_build_breakable_beach_resources()
+	if not (MultiplayerManager and MultiplayerManager.is_client()):
+		_build_breakable_beach_resources()
 	_build_subtle_decor()
 	_build_wilson_easter_egg()
 	_build_castaway_bottle()
@@ -1107,6 +1108,7 @@ func _spawn_palm_harvestable(pos: Vector2, alt_variant: bool) -> Harvestable:
 	var palm: Harvestable = TREE_SCENE.instantiate()
 	palm.can_hold_lore_letter = false
 	palm.custom_leaf_texture = PALM_LEAF_TEX
+	palm.set_meta("palm_alt", alt_variant)
 	palm.position = pos
 	palm.destroyed.connect(_on_beach_palm_destroyed.bind(pos, alt_variant))
 	add_child(palm)
@@ -1118,11 +1120,36 @@ func _spawn_palm_harvestable(pos: Vector2, alt_variant: bool) -> Harvestable:
 		palm._base_sprite_pos = palm.sprite.position
 	if palm.hp_bar_bg:
 		palm.hp_bar_bg.position = Vector2(-7.0, -48.0)
+	if MultiplayerManager and MultiplayerManager.is_host() and MultiplayerManager.is_in_game():
+		MultiplayerManager.notify_host_spawned_harvestable(palm, "tree", true, alt_variant)
+	return palm
+
+
+func spawn_network_palm(p_net_id: String, pos: Vector2, alt_variant: bool, saved_hp: int = -1) -> Harvestable:
+	var palm: Harvestable = TREE_SCENE.instantiate()
+	palm.net_id = p_net_id
+	palm.can_hold_lore_letter = false
+	palm.custom_leaf_texture = PALM_LEAF_TEX
+	palm.set_meta("palm_alt", alt_variant)
+	palm.position = pos
+	add_child(palm)
+	palm.add_to_group("beach_palms")
+	if palm.sprite:
+		palm.sprite.texture = PALM_ALT_TEX if alt_variant else PALM_TEX
+		palm.sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		palm.sprite.position = Vector2(0.0, -25.0)
+		palm._base_sprite_pos = palm.sprite.position
+	if palm.hp_bar_bg:
+		palm.hp_bar_bg.position = Vector2(-7.0, -48.0)
+	if saved_hp > 0:
+		palm.set_saved_hp(saved_hp)
 	return palm
 
 
 func _on_beach_palm_destroyed(_node: Harvestable, pos: Vector2, alt_variant: bool) -> void:
 	if not is_inside_tree() or get_tree() == null:
+		return
+	if MultiplayerManager and MultiplayerManager.is_client():
 		return
 	var timer := get_tree().create_timer(16.0, false)
 	timer.timeout.connect(func() -> void:
@@ -1143,11 +1170,32 @@ func _spawn_beach_rock(pos: Vector2) -> Harvestable:
 		rock.sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		rock.sprite.position = Vector2(0.0, -6.0)
 		rock._base_sprite_pos = rock.sprite.position
+	if MultiplayerManager and MultiplayerManager.is_host() and MultiplayerManager.is_in_game():
+		MultiplayerManager.notify_host_spawned_harvestable(rock, "rock", true, false)
+	return rock
+
+
+func spawn_network_beach_rock(p_net_id: String, pos: Vector2, saved_hp: int = -1) -> Harvestable:
+	var rock: Harvestable = ROCK_SCENE.instantiate()
+	rock.net_id = p_net_id
+	rock.can_hold_lore_letter = false
+	rock.position = pos
+	add_child(rock)
+	rock.add_to_group("beach_rocks")
+	if rock.sprite:
+		rock.sprite.texture = BEACH_ROCK_TEX
+		rock.sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		rock.sprite.position = Vector2(0.0, -6.0)
+		rock._base_sprite_pos = rock.sprite.position
+	if saved_hp > 0:
+		rock.set_saved_hp(saved_hp)
 	return rock
 
 
 func _on_beach_rock_destroyed(_node: Harvestable, pos: Vector2) -> void:
 	if not is_inside_tree() or get_tree() == null:
+		return
+	if MultiplayerManager and MultiplayerManager.is_client():
 		return
 	var timer := get_tree().create_timer(15.0, false)
 	timer.timeout.connect(func() -> void:
@@ -1164,11 +1212,25 @@ func _spawn_beach_grass(pos: Vector2) -> Node:
 		tuft.cut.connect(_on_beach_grass_cut.bind(pos))
 	add_child(tuft)
 	tuft.add_to_group("beach_grass")
+	if MultiplayerManager and MultiplayerManager.is_host() and MultiplayerManager.is_in_game():
+		MultiplayerManager.notify_host_spawned_grass(tuft, true)
+	return tuft
+
+
+func spawn_network_beach_grass(p_net_id: String, pos: Vector2) -> Node:
+	var tuft := GRASS_TUFT_SCENE.instantiate()
+	tuft.set("net_id", p_net_id)
+	tuft.set("is_beach_variant", true)
+	tuft.position = pos
+	add_child(tuft)
+	tuft.add_to_group("beach_grass")
 	return tuft
 
 
 func _on_beach_grass_cut(_node: Node, pos: Vector2) -> void:
 	if not is_inside_tree() or get_tree() == null:
+		return
+	if MultiplayerManager and MultiplayerManager.is_client():
 		return
 	var timer := get_tree().create_timer(14.0, false)
 	timer.timeout.connect(func() -> void:
@@ -1183,11 +1245,23 @@ func _spawn_beach_shell(pos: Vector2) -> Node2D:
 	if shell.has_signal("collected"):
 		shell.connect("collected", _on_beach_shell_collected.bind(pos))
 	add_child(shell)
+	if MultiplayerManager and MultiplayerManager.is_host() and MultiplayerManager.is_in_game():
+		MultiplayerManager.notify_host_spawned_shell(shell)
+	return shell
+
+
+func spawn_network_shell(p_net_id: String, pos: Vector2) -> Node2D:
+	var shell: Node2D = BeachShellScript.new()
+	shell.set("net_id", p_net_id)
+	shell.position = pos
+	add_child(shell)
 	return shell
 
 
 func _on_beach_shell_collected(_node: Node, pos: Vector2) -> void:
 	if not is_inside_tree() or get_tree() == null:
+		return
+	if MultiplayerManager and MultiplayerManager.is_client():
 		return
 	var timer := get_tree().create_timer(22.0, false)
 	timer.timeout.connect(func() -> void:
@@ -1355,6 +1429,8 @@ func open_castaway_bottle() -> void:
 		"readable": true,
 	}
 	Inventory.add_important_item(entry)
+	if MultiplayerManager and MultiplayerManager.is_in_game():
+		MultiplayerManager.notify_bottle_collected(entry)
 
 	var reader: LoreReaderModal = get_tree().get_first_node_in_group("lore_reader_modal") as LoreReaderModal
 	if reader == null or not is_instance_valid(reader):
@@ -1370,6 +1446,18 @@ func _close_castaway_bottle() -> void:
 	var player := get_tree().get_first_node_in_group("player")
 	if player and "is_reading_sign" in player:
 		player.is_reading_sign = false
+
+
+func apply_network_bottle_state(info: Dictionary) -> void:
+	var raw_pos: Variant = info.get("pos", null)
+	if _bottle_node and is_instance_valid(_bottle_node) and raw_pos is Array and (raw_pos as Array).size() >= 2:
+		_bottle_node.position = Vector2(float(raw_pos[0]), float(raw_pos[1]))
+	if bool(info.get("collected", false)):
+		_bottle_collected = true
+		if _bottle_node and is_instance_valid(_bottle_node):
+			_bottle_node.visible = false
+		if _bottle_prompt and is_instance_valid(_bottle_prompt):
+			_bottle_prompt.visible = false
 
 
 func _build_water_warning_label() -> void:
@@ -1471,7 +1559,7 @@ func _try_spawn_seagull() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Inventory.is_inventory_open or get_tree().paused:
+	if Inventory.is_inventory_open or get_tree().paused or (MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()):
 		return
 	var player := get_tree().get_first_node_in_group("player")
 	if player and (player.get("is_reading_sign") == true or player.get("is_in_cutscene") == true or player.get("is_using_chest") == true):
@@ -1550,6 +1638,7 @@ func _process(delta: float) -> void:
 		var blocked: bool = (
 			Inventory.is_inventory_open
 			or get_tree().paused
+			or (MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking())
 			or player.get("is_reading_sign") == true
 			or player.get("is_in_cutscene") == true
 			or player.get("is_using_chest") == true

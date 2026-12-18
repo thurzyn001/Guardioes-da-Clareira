@@ -40,7 +40,8 @@ func refresh_arrows() -> void:
 	var player := tree.get_first_node_in_group("player") as Node2D
 	var player_reading: bool = player != null and (player.get("is_reading_sign") == true or player.get("is_in_cutscene") == true or player.get("is_using_chest") == true)
 
-	if Inventory.is_inventory_open or tree.paused or player_reading or reader_open or player == null or not is_instance_valid(player):
+	var mp_blocked := MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()
+	if Inventory.is_inventory_open or tree.paused or mp_blocked or player_reading or reader_open or player == null or not is_instance_valid(player):
 		_sync_canvas()
 		return
 

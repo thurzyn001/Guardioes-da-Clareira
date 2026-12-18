@@ -10,14 +10,17 @@ const PLAYER_FRAMES := preload("res://resources/player_frames.tres")
 const ICON_TEX := preload("res://assets/icon.png")
 const SaveSlotsPanelScript := preload("res://scripts/save_slots_panel.gd")
 const SettingsTabbedPanelScript := preload("res://scripts/settings_tabbed_panel.gd")
+const MultiplayerPanelScript := preload("res://scripts/multiplayer_panel.gd")
 
 var _main_card: PanelContainer
 var _new_save_panel: PanelContainer
 var _new_save_input: LineEdit
 var _saves_panel: SaveSlotsPanel
 var _options_panel: SettingsTabbedPanel
+var _multiplayer_panel: MultiplayerPanel
 var _continue_button: Button
 var _new_game_button: Button
+var _multiplayer_button: Button
 
 
 func _ready() -> void:
@@ -25,13 +28,23 @@ func _ready() -> void:
 	_build_menu_ui()
 	if SaveManager and not SaveManager.saves_changed.is_connected(_refresh_save_buttons):
 		SaveManager.saves_changed.connect(_refresh_save_buttons)
+	if MultiplayerManager and not MultiplayerManager.game_started.is_connected(_on_multiplayer_game_started):
+		MultiplayerManager.game_started.connect(_on_multiplayer_game_started)
 	_refresh_save_buttons()
-	_show_panel(_main_card)
+	if MultiplayerManager and not MultiplayerManager.last_disconnect_reason.is_empty():
+		var reason := MultiplayerManager.last_disconnect_reason
+		MultiplayerManager.last_disconnect_reason = ""
+		_show_panel(_multiplayer_panel)
+		_multiplayer_panel.show_status(reason, true)
+	else:
+		_show_panel(_main_card)
 
 
 func _exit_tree() -> void:
 	if SaveManager and SaveManager.saves_changed.is_connected(_refresh_save_buttons):
 		SaveManager.saves_changed.disconnect(_refresh_save_buttons)
+	if MultiplayerManager and MultiplayerManager.game_started.is_connected(_on_multiplayer_game_started):
+		MultiplayerManager.game_started.disconnect(_on_multiplayer_game_started)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -41,6 +54,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			AudioManager.play_sfx("inv_move", 0.05, -4.0)
 			get_viewport().set_input_as_handled()
 			return
+		if _multiplayer_panel and _multiplayer_panel.visible and MultiplayerManager and MultiplayerManager.is_multiplayer_active():
+			MultiplayerManager.leave_room("", false)
 		_show_panel(_main_card)
 		AudioManager.play_sfx("inv_open", 0.05, -4.0)
 		get_viewport().set_input_as_handled()
@@ -129,6 +144,9 @@ func _build_menu_ui() -> void:
 	_new_game_button = SettingsPanels.make_button("Novo Jogo", _on_new_game_pressed, 148.0, 18.0)
 	vbox.add_child(_new_game_button)
 
+	_multiplayer_button = SettingsPanels.make_button("Multiplayer", func() -> void: _show_panel(_multiplayer_panel), 148.0, 18.0)
+	vbox.add_child(_multiplayer_button)
+
 	vbox.add_child(SettingsPanels.make_button("Opções", func() -> void: _show_panel(_options_panel), 148.0, 18.0))
 	vbox.add_child(SettingsPanels.make_button("Sair", _on_quit_pressed, 148.0, 18.0))
 
@@ -138,6 +156,10 @@ func _build_menu_ui() -> void:
 	_saves_panel.save_selected.connect(_on_save_selected)
 	_saves_panel.back_requested.connect(func() -> void: _show_panel(_main_card))
 	center.add_child(_saves_panel)
+
+	_multiplayer_panel = MultiplayerPanelScript.new()
+	_multiplayer_panel.back_requested.connect(func() -> void: _show_panel(_main_card))
+	center.add_child(_multiplayer_panel)
 
 	_options_panel = SettingsTabbedPanelScript.new()
 	_options_panel.back_requested.connect(func() -> void: _show_panel(_main_card))
@@ -196,6 +218,7 @@ func _show_panel(target: PanelContainer) -> void:
 	_main_card.visible = (target == _main_card)
 	_new_save_panel.visible = (target == _new_save_panel)
 	_saves_panel.visible = (target == _saves_panel)
+	_multiplayer_panel.visible = (target == _multiplayer_panel)
 	_options_panel.visible = (target == _options_panel)
 
 	if target == _main_card:
@@ -213,6 +236,9 @@ func _show_panel(target: PanelContainer) -> void:
 		_saves_panel.cancel_inline_edit()
 		_saves_panel.refresh()
 		_saves_panel.focus_primary_control()
+	elif target == _multiplayer_panel:
+		_multiplayer_panel.refresh()
+		SettingsPanels.focus_first_button(_multiplayer_panel)
 	elif target == _options_panel:
 		_options_panel.set_tab(_options_panel.get_active_tab(), true)
 	else:
@@ -228,6 +254,8 @@ func _on_new_game_pressed() -> void:
 
 
 func _on_create_save_confirmed() -> void:
+	if MultiplayerManager and MultiplayerManager.is_multiplayer_active():
+		MultiplayerManager.leave_room("", false)
 	if SaveManager == null:
 		return
 	var raw_name := _new_save_input.text if _new_save_input else ""
@@ -239,11 +267,33 @@ func _on_create_save_confirmed() -> void:
 
 
 func _on_save_selected(save_id: String) -> void:
+	if MultiplayerManager and MultiplayerManager.is_multiplayer_active():
+		MultiplayerManager.leave_room("", false)
 	if SaveManager == null or not SaveManager.prepare_load_save(save_id):
 		return
 	Inventory.reset_to_default()
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 
+func _on_multiplayer_game_started() -> void:
+	if MultiplayerManager == null:
+		return
+	if MultiplayerManager.is_host():
+		if SaveManager:
+			var sel_id := _multiplayer_panel.get_selected_host_save_id() if _multiplayer_panel else ""
+			if not sel_id.is_empty() and SaveManager.prepare_load_save(sel_id):
+				pass
+			else:
+				var world_name := _multiplayer_panel.get_new_world_name() if _multiplayer_panel else ""
+				SaveManager.create_new_save(world_name)
+	else:
+		if SaveManager:
+			SaveManager.clear_active_session()
+	Inventory.reset_to_default()
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
 func _on_quit_pressed() -> void:
+	if MultiplayerManager and MultiplayerManager.is_multiplayer_active():
+		MultiplayerManager.leave_room("", false)
 	get_tree().quit()

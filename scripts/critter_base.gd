@@ -44,7 +44,21 @@ func _play_fauna_sfx(sfx_id: String, pitch_jitter: float = 0.18, volume_db: floa
 
 
 func _get_player() -> Node2D:
-	return get_tree().get_first_node_in_group("player") as Node2D
+	var tree := get_tree()
+	if tree == null:
+		return null
+	var all_players := tree.get_nodes_in_group("players")
+	if all_players.is_empty():
+		return tree.get_first_node_in_group("player") as Node2D
+	var closest: Node2D = null
+	var best_d := INF
+	for p in all_players:
+		if p is Node2D and is_instance_valid(p):
+			var d := global_position.distance_to((p as Node2D).global_position)
+			if d < best_d:
+				best_d = d
+				closest = p as Node2D
+	return closest
 
 
 func _get_player_fear_distance(base_radius: float) -> float:

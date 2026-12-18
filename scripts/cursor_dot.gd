@@ -20,7 +20,7 @@ func _is_ui_blocking() -> bool:
 	var tree := get_tree()
 	if tree == null:
 		return true
-	if Inventory.is_inventory_open or tree.paused:
+	if Inventory.is_inventory_open or tree.paused or (MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()):
 		return true
 	var inv_ui := tree.get_first_node_in_group("inventory_ui")
 	if inv_ui and inv_ui.has_method("is_cursor_ui_open") and bool(inv_ui.call("is_cursor_ui_open")):

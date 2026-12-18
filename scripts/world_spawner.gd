@@ -27,8 +27,29 @@ func _ready() -> void:
 	add_child(letter_spawner)
 	if SaveManager and SaveManager.has_pending_world_load():
 		return
+	if MultiplayerManager and MultiplayerManager.is_client():
+		return
 	_spawn_initial_resources()
 	letter_spawner.spawn_letters(self)
+
+
+func spawn_network_resource(p_net_id: String, kind: String, pos: Vector2, saved_hp: int = -1) -> Harvestable:
+	var scene := TREE_SCENE if kind == "tree" else ROCK_SCENE
+	var node: Harvestable = scene.instantiate()
+	node.net_id = p_net_id
+	node.position = pos
+	add_child(node)
+	if saved_hp > 0:
+		node.set_saved_hp(saved_hp)
+	return node
+
+
+func spawn_network_grass(p_net_id: String, pos: Vector2) -> Node:
+	var tuft := GRASS_TUFT_SCENE.instantiate()
+	tuft.set("net_id", p_net_id)
+	tuft.position = pos
+	add_child(tuft)
+	return tuft
 
 
 func spawn_saved_resource(kind: String, pos: Vector2, saved_hp: int = -1) -> Harvestable:
@@ -72,11 +93,15 @@ func _try_spawn_grass() -> void:
 			if tuft.has_signal("cut"):
 				tuft.cut.connect(_on_grass_cut)
 			add_child(tuft)
+			if MultiplayerManager and MultiplayerManager.is_host() and MultiplayerManager.is_in_game():
+				MultiplayerManager.notify_host_spawned_grass(tuft, false)
 			return
 
 
 func _on_grass_cut(_node: Node) -> void:
 	if not is_inside_tree() or get_tree() == null:
+		return
+	if MultiplayerManager and MultiplayerManager.is_client():
 		return
 	var timer := get_tree().create_timer(10.0, false)
 	timer.timeout.connect(_try_spawn_grass)
@@ -94,10 +119,14 @@ func _try_spawn(kind: String) -> void:
 	node.position = pos
 	node.destroyed.connect(_on_resource_destroyed.bind(kind))
 	add_child(node)
+	if MultiplayerManager and MultiplayerManager.is_host() and MultiplayerManager.is_in_game():
+		MultiplayerManager.notify_host_spawned_harvestable(node, kind, false)
 
 
 func _on_resource_destroyed(_node: Harvestable, kind: String) -> void:
 	if not is_inside_tree() or get_tree() == null:
+		return
+	if MultiplayerManager and MultiplayerManager.is_client():
 		return
 	var timer := get_tree().create_timer(8.0, false)
 	timer.timeout.connect(_try_spawn.bind(kind))
@@ -123,10 +152,17 @@ func _is_position_valid(candidate: Vector2, spacing: float, player_radius: float
 
 	var tree := get_tree()
 	if tree:
-		var player := tree.get_first_node_in_group("player") as Node2D
-		var player_pos := player.global_position if player else Vector2(8.0, 8.0)
-		if candidate.distance_to(player_pos) < player_radius:
-			return false
+		var all_players := tree.get_nodes_in_group("players")
+		if all_players.is_empty():
+			var player := tree.get_first_node_in_group("player") as Node2D
+			var player_pos := player.global_position if player else Vector2(8.0, 8.0)
+			if candidate.distance_to(player_pos) < player_radius:
+				return false
+		else:
+			for pnode in all_players:
+				if pnode is Node2D and is_instance_valid(pnode):
+					if candidate.distance_to((pnode as Node2D).global_position) < player_radius:
+						return false
 
 		for sign_node in tree.get_nodes_in_group("lore_signs"):
 			if sign_node is Node2D and is_instance_valid(sign_node):

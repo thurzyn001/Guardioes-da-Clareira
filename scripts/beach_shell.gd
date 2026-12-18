@@ -8,6 +8,7 @@ const SHELL_TEX := preload("res://assets/sprites/items/shell.png")
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 const WorldKeyPromptScript := preload("res://scripts/world_key_prompt.gd")
 
+var net_id: String = ""
 var is_collected: bool = false
 var _sprite: Sprite2D
 var _glint: Sprite2D
@@ -66,6 +67,7 @@ func _process(delta: float) -> void:
 	var blocked: bool = (
 		Inventory.is_inventory_open
 		or get_tree().paused
+		or (MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking())
 		or player.get("is_reading_sign") == true
 		or player.get("is_in_cutscene") == true
 		or player.get("is_using_chest") == true
@@ -75,16 +77,38 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_collected or not _player_near or Inventory.is_inventory_open or get_tree().paused:
+	if is_collected or not _player_near or Inventory.is_inventory_open or get_tree().paused or (MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()):
 		return
+	var triggered := false
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		if get_global_mouse_position().distance_to(global_position) <= 13.0:
-			collect()
-			get_viewport().set_input_as_handled()
-			return
-	if event.is_action_pressed("interact"):
+			triggered = true
+	elif event.is_action_pressed("interact"):
+		triggered = true
+	if not triggered:
+		return
+	if MultiplayerManager and MultiplayerManager.is_in_game() and not net_id.is_empty():
+		MultiplayerManager.request_collect_shell(net_id)
+	else:
 		collect()
-		get_viewport().set_input_as_handled()
+	get_viewport().set_input_as_handled()
+
+
+func apply_network_collect(emit_respawn: bool = false) -> void:
+	if is_collected:
+		return
+	is_collected = true
+	if _prompt_label:
+		_prompt_label.visible = false
+	if emit_respawn:
+		collected.emit(self)
+	if is_inside_tree() and _sprite:
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(_sprite, "position:y", -8.0, 0.16)
+		tw.tween_property(_sprite, "modulate:a", 0.0, 0.16)
+		tw.chain().tween_callback(queue_free)
+	else:
+		queue_free()
 
 
 func collect() -> bool:

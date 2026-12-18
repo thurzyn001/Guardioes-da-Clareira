@@ -23,6 +23,7 @@ Prioridades:
 - [x] Praia ao Sul (`SouthBeachBorder`): limite sul natural com transição de areia, rochedos laterais sólidos (`SeaCliffLeft`/`SeaCliffRight`), farol no alto do rochedo esquerdo com escada quebrada (WIP), ondas com ritmo variável (*swell → enrolar → subir → recuar*) + impactos fortes com spray/áudio próprio nos rochedos e canal **Mar** (`Sea`) no menu de Áudio, coqueiros (soltando folhas de palmeira)/pedras costeiras/grama praiana quebráveis, conchas coletáveis (`shell`), mini porto caminhável com barco quebrado inspecionável (WIP), reação de medo da água (*"não sei nadar"* sem *bonk*), Wilson e Carta na Garrafa em spawns aleatórios, prompts de interação em pixel art pura (`WorldKeyPrompt`) e fauna costeira equilibrada (`CritterCrab`, `CritterFish`, `CritterSeagull`)
 - [x] Sistema de Saves (`SaveManager` em `user://saves/*.json` + `SaveSlotsPanel`): criar saves com nome e data/hora de criação, continuar, editar nome, deletar com confirmação, salvar manualmente pela pausa e auto-salvar ao sair, persistindo jogador, inventário, equipamentos (`off_hand`, `backpack`), cartas, objetivos, recursos e baús colocados com seus itens
 - [x] Modos de exibição (`Janela`, `Janela em Tela Cheia`, `Tela Cheia`), canal de áudio `Fauna`, leitor em pergaminho (`LoreReaderModal`), setas de proximidade (`LoreLocatorHud`) e suíte automatizada de testes headless (`tests/run_tests.gd`)
+- [x] Modo Multiplayer Co-op (`MultiplayerManager`, `RoomCode`, `RemotePlayer`, `MultiplayerPanel`): Host cria sala (mundo novo ou save) e convida até **3 jogadores** (máx. 4) com código `XXXX-XXXX-XXXXX` via ENet UDP (`24565–24584`), com snapshot completo do mundo, avatares remotos sincronizados, coleta atômica sem duplicação, trava exclusiva de baús (com destravamento automático em desconexão), cartas/garrafa compartilhadas, pausa local sem congelar a rede e proteção de saves para convidados
 
 ---
 
@@ -46,9 +47,8 @@ Prioridades:
 - [ ] **P2 — Reduzir o custo da `PlacementGrid` enquanto o jogador segura um item colocável:** a grade recalcula as células válidas a cada quadro e repete consultas de grupos e colisões.
   - Atualizar a grade quando o jogador mudar de célula, o item equipado mudar ou objetos relevantes do mundo forem colocados/removidos.
   - Medir o custo com muitos objetos antes e depois da otimização; filtrar células por distância e limites antes de consultar grupos e física.
-- [ ] **P2 — Sincronizar documentação e detalhes da suíte:** `docs/GAME_DESIGN.md` ainda cita `user://savegame.json`; `ARCHITECTURE.md` informa cinco componentes de jogador, mas enumera sete e omite `PlayerBackpackRummage`; os rótulos de progresso do runner alternam entre `1/7` e `9/9`.
-  - Atualizar o caminho do save para `user://saves/*.json` e revisar a contagem/lista de componentes em `ARCHITECTURE.md`.
-  - Padronizar os rótulos de progresso para as nove seções executadas em `tests/run_tests.gd`.
+- [ ] **P2 — Sincronizar detalhes restantes da documentação e versão de save:** `docs/GAME_DESIGN.md` ainda cita `user://savegame.json` e falta validar `schema_version` ao ler saves (`ARCHITECTURE.md` e os rótulos `[1/10]..[10/10]` de `tests/run_tests.gd` já foram sincronizados).
+  - Atualizar o caminho do save em `docs/GAME_DESIGN.md` para `user://saves/*.json`.
   - Validar `schema_version` ao ler saves e definir mensagens/fallbacks para versões desconhecidas ou antigas antes de mudar o formato.
 - [ ] **P2 — Revisar contadores extras nas abas de inventário:** a aba **Objetivos** mostra totais de objetivos e a aba **Importantes** mostra quantidade de cartas; confirmar se esses resumos são necessários conforme a regra de UI enxuta do projeto.
 
@@ -83,6 +83,7 @@ Prioridades:
 - [ ] **P2 — Utilidade adicional para a Espada de Pedra:** além de cortar grama, permitir afastar obstáculos sombrios/espinhos ou afugentar ameaças leves além do muro.
 - [ ] **P2 — Suporte completo a Gamepad / Controle:** mapear analógicos, botões e dicas dinâmicas de controle (`[R]` vs `[A]`, `[F]` vs `[Y]`) nos prompts de mundo e menus.
 - [ ] **P2 — Refino de movimentação (*coyote time* e *jump buffer* de `0,1 s`):** tornar pulos entre pedras e bordas ainda mais responsivos.
+- [ ] **P2 — Evolução do Multiplayer Co-op:** adicionar chat rápido/emotes entre jogadores, opção de NAT traversal / relay (UPnP ou servidor relay para conexões internet sem VPN/port-forward) e persistência individual opcional do inventário de cada convidado por sala.
 
 ---
 

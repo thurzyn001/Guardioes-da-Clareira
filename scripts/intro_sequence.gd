@@ -148,7 +148,8 @@ func start_intro() -> void:
 		intro_finished.emit()
 		return
 
-	if SaveManager and SaveManager.should_skip_intro():
+	var skip_for_mp := MultiplayerManager != null and MultiplayerManager.is_client()
+	if skip_for_mp or (SaveManager and SaveManager.should_skip_intro()):
 		_phase = Phase.DONE
 		_active = false
 		visible = false

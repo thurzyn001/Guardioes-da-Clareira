@@ -26,6 +26,8 @@ var _id_counter: int = 0
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if MultiplayerManager and MultiplayerManager.is_client():
+			return
 		if not active_save_id.is_empty() and _find_scene_nodes(null).get("player") != null:
 			save_current_game()
 
@@ -337,6 +339,8 @@ func _find_scene_nodes(scene_root: Node = null) -> Dictionary:
 
 
 func save_current_game(scene_root: Node = null) -> bool:
+	if MultiplayerManager and MultiplayerManager.is_client():
+		return false
 	var nodes := _find_scene_nodes(scene_root)
 	var player: Node = nodes["player"]
 	if player == null or not is_instance_valid(player):

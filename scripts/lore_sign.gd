@@ -202,7 +202,8 @@ func _process(delta: float) -> void:
 	else:
 		var dist := player.global_position.distance_to(global_position)
 		var reading_other: bool = (player.get("is_reading_sign") == true and not _is_open) or player.get("is_in_cutscene") == true or player.get("is_using_chest") == true
-		_player_near = dist <= 36.0 and not _is_open and not Inventory.is_inventory_open and not get_tree().paused and not reading_other
+		var mp_blocked := MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()
+		_player_near = dist <= 36.0 and not _is_open and not Inventory.is_inventory_open and not get_tree().paused and not mp_blocked and not reading_other
 		_prompt_label.visible = _player_near
 
 	if _glint_dot:
@@ -212,7 +213,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _is_open or Inventory.is_inventory_open or get_tree().paused:
+	if _is_open or Inventory.is_inventory_open or get_tree().paused or (MultiplayerManager != null and MultiplayerManager.is_local_menu_blocking()):
 		return
 	if not _player_near:
 		return
@@ -257,6 +258,8 @@ func open_poem() -> void:
 
 	if collect_on_read:
 		Inventory.add_important_letter(sign_id, header_text, lore_text, place_hint, anchor_kind)
+		if MultiplayerManager and MultiplayerManager.is_in_game():
+			MultiplayerManager.notify_letter_collected(sign_id, header_text, lore_text, place_hint, anchor_kind)
 
 	sign_read.emit(sign_id)
 
@@ -297,3 +300,15 @@ func close_poem() -> void:
 			_sprite.visible = true
 		if _shadow:
 			_shadow.visible = (anchor_kind == "ground")
+
+
+func apply_network_collected() -> void:
+	if _is_open:
+		return
+	has_been_read = true
+	if _prompt_label:
+		_prompt_label.visible = false
+	if _glint_dot:
+		_glint_dot.visible = false
+	if collect_on_read:
+		queue_free()

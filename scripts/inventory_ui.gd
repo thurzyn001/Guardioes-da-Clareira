@@ -49,6 +49,8 @@ var _letter_reader: LoreReaderModal
 var _lore_locator: LoreLocatorHud
 var _intro_sequence: IntroSequence
 var _chest_modal: ChestModal
+var _mp_toast_lbl: Label
+var _mp_toast_timer: float = 0.0
 var _inv_grid: GridContainer
 var _detail_name: Label
 var _detail_desc: Label
@@ -80,14 +82,46 @@ func _ready() -> void:
 
 	if _objective_hud:
 		_objective_hud.add_to_group("objective_hud")
-	if SaveManager:
+	var is_mp_guest := MultiplayerManager != null and MultiplayerManager.is_client()
+	if SaveManager and not is_mp_guest:
 		if SaveManager.has_pending_load():
 			SaveManager.apply_pending_load.call_deferred(get_parent())
 		elif not SaveManager.active_save_id.is_empty():
 			SaveManager.save_current_game.call_deferred(get_parent())
+	if MultiplayerManager:
+		if not MultiplayerManager.toast_message.is_connected(_show_mp_toast):
+			MultiplayerManager.toast_message.connect(_show_mp_toast)
+		if MultiplayerManager.is_multiplayer_active():
+			call_deferred("_register_multiplayer_scene")
+
+
+func _register_multiplayer_scene() -> void:
+	if MultiplayerManager and MultiplayerManager.is_multiplayer_active():
+		MultiplayerManager.register_world_scene(get_parent())
+
+
+func _process(delta: float) -> void:
+	if _mp_toast_timer > 0.0:
+		_mp_toast_timer = maxf(0.0, _mp_toast_timer - delta)
+		if _mp_toast_lbl:
+			if _mp_toast_timer <= 0.0:
+				_mp_toast_lbl.visible = false
+			elif _mp_toast_timer < 0.5:
+				_mp_toast_lbl.modulate.a = _mp_toast_timer / 0.5
+
+
+func _show_mp_toast(msg: String) -> void:
+	if _mp_toast_lbl == null or msg.is_empty():
+		return
+	_mp_toast_lbl.text = msg
+	_mp_toast_lbl.modulate.a = 1.0
+	_mp_toast_lbl.visible = true
+	_mp_toast_timer = 2.6
 
 
 func _exit_tree() -> void:
+	if MultiplayerManager and MultiplayerManager.toast_message.is_connected(_show_mp_toast):
+		MultiplayerManager.toast_message.disconnect(_show_mp_toast)
 	if Inventory.inventory_changed.is_connected(_refresh_all):
 		Inventory.inventory_changed.disconnect(_refresh_all)
 	if Inventory.selected_slot_changed.is_connected(_on_selected_changed):
@@ -117,9 +151,11 @@ func is_cursor_ui_open() -> bool:
 			if bmodal and bmodal.has_method("is_open") and bool(bmodal.call("is_open")):
 				boat_open = true
 				break
+	var pause_open := _pause_controller != null and _pause_controller.is_menu_open()
 	return (
 		Inventory.is_inventory_open
 		or (tree != null and tree.paused)
+		or pause_open
 		or reader_open
 		or reading_sign
 		or intro_active
@@ -205,6 +241,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var player := get_tree().get_first_node_in_group("player")
 	if player and player.get("is_reading_sign"):
 		return
+	var pause_open := _pause_controller != null and _pause_controller.is_menu_open()
 	if event.is_action_pressed("ui_cancel"):
 		if Inventory.is_inventory_open:
 			if _move_source_index != -1:
@@ -213,7 +250,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				Inventory.toggle_inventory(0)
 				AudioManager.play_sfx("inv_open", 0.05, -4.0)
-		elif _dev_music_panel.visible and not get_tree().paused:
+		elif _dev_music_panel.visible and not pause_open:
 			_dev_music_panel.close_panel()
 			AudioManager.play_sfx("inv_open", 0.05, -4.0)
 		else:
@@ -222,14 +259,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("music_panel"):
-		if get_tree().paused or Inventory.is_inventory_open:
+		if pause_open or Inventory.is_inventory_open:
 			return
 		_dev_music_panel.toggle_panel()
 		AudioManager.play_sfx("inv_open", 0.05, -4.0)
 		get_viewport().set_input_as_handled()
 		return
 
-	if get_tree().paused:
+	if pause_open:
 		return
 
 	if event.is_action_pressed("inventory"):
@@ -465,6 +502,19 @@ func _build_ui() -> void:
 	_dev_music_panel = DevMusicPanel.new()
 	root.add_child(_dev_music_panel)
 
+	_mp_toast_lbl = Label.new()
+	_mp_toast_lbl.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_mp_toast_lbl.offset_top = 8
+	_mp_toast_lbl.offset_bottom = 22
+	_mp_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mp_toast_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mp_toast_lbl.visible = false
+	_mp_toast_lbl.add_theme_font_size_override("font_size", 8)
+	_mp_toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72, 1.0))
+	_mp_toast_lbl.add_theme_color_override("font_outline_color", Color(0.14, 0.09, 0.14, 0.96))
+	_mp_toast_lbl.add_theme_constant_override("outline_size", 2)
+	root.add_child(_mp_toast_lbl)
+
 	_apply_tab_styles()
 
 
@@ -492,7 +542,8 @@ func _sync_objective_hud_visibility() -> void:
 	if _objective_hud:
 		var intro_active := _intro_sequence != null and _intro_sequence.is_active()
 		var chest_open := _chest_modal != null and _chest_modal.is_open()
-		_objective_hud.set_externally_hidden(get_tree().paused or Inventory.is_inventory_open or intro_active or chest_open)
+		var pause_open := _pause_controller != null and _pause_controller.is_menu_open()
+		_objective_hud.set_externally_hidden(pause_open or Inventory.is_inventory_open or intro_active or chest_open)
 
 
 func _make_tab_button(label_text: String, callback: Callable, width: float) -> Button:
@@ -703,9 +754,13 @@ func _on_item_dropped(item_id: String, amount: int) -> void:
 	if container == null:
 		return
 
-	var pickup := PICKUP_SCENE.instantiate()
-	pickup.global_position = player.global_position + Vector2(randf_range(-3.0, 3.0), 4.0)
+	var drop_pos := player.global_position + Vector2(randf_range(-3.0, 3.0), 4.0)
 	var toss_dir := Vector2(randf_range(-0.45, 0.45), 1.0).normalized()
+	if MultiplayerManager and MultiplayerManager.is_in_game():
+		MultiplayerManager.request_drop_item(item_id, amount, drop_pos, toss_dir)
+		return
+	var pickup := PICKUP_SCENE.instantiate()
+	pickup.global_position = drop_pos
 	pickup.setup(item_id, amount, toss_dir, 1.15)
 	container.call_deferred("add_child", pickup)
 

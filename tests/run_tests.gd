@@ -6,6 +6,7 @@ var _inv: Node
 var _display: Node
 var _audio: Node
 var _save: Node
+var _mp: Node
 var _orig_saves_dir: String = "user://saves"
 var _failures: Array[String] = []
 var _checks_run: int = 0
@@ -16,6 +17,7 @@ func _initialize() -> void:
 	_display = root.get_node("DisplayManager")
 	_audio = root.get_node("AudioManager")
 	_save = root.get_node("SaveManager")
+	_mp = root.get_node("MultiplayerManager")
 	_orig_saves_dir = _save.saves_dir
 	_save.saves_dir = "res://.godot/test_saves_suite"
 	_cleanup_test_saves_dir()
@@ -65,6 +67,7 @@ func _run_all() -> void:
 	await _test_full_e2e_gameplay_flow()
 	await _test_save_system_and_persistence()
 	await _test_south_beach_border()
+	await _test_multiplayer_coop_and_conflicts()
 
 	_cleanup_test_saves_dir()
 	_save.saves_dir = _orig_saves_dir
@@ -80,7 +83,7 @@ func _run_all() -> void:
 
 
 func _test_inventory_and_stacking() -> void:
-	print("[1/7] Testing Inventory & Stacking...")
+	print("[1/10] Testing Inventory & Stacking...")
 	_inv.reset_to_default()
 	_assert_eq(_inv.HOTBAR_SIZE, 6, "Hotbar size should be 6")
 	_assert_eq(_inv.TOTAL_SLOTS, 18, "Total inventory slots should be 18")
@@ -215,7 +218,7 @@ func _test_inventory_and_stacking() -> void:
 
 
 func _test_player_components() -> void:
-	print("[2/7] Testing Player Components...")
+	print("[2/10] Testing Player Components...")
 	var stamina_script: GDScript = load("res://scripts/player_stamina.gd")
 	var movement_script: GDScript = load("res://scripts/player_movement.gd")
 
@@ -244,7 +247,7 @@ func _test_player_components() -> void:
 
 
 func _test_player_action_regression() -> void:
-	print("[3/7] Testing Player Action Soft-Lock & State Regressions...")
+	print("[3/10] Testing Player Action Soft-Lock & State Regressions...")
 	var anim_script: GDScript = load("res://scripts/player_animator.gd")
 	_inv.reset_to_default()
 	var player_scene: PackedScene = load("res://scenes/player.tscn")
@@ -283,7 +286,7 @@ func _test_player_action_regression() -> void:
 
 
 func _test_main_menu_and_resolutions() -> void:
-	print("[4/7] Testing Main Menu & Multi-Resolution Layout...")
+	print("[4/10] Testing Main Menu & Multi-Resolution Layout...")
 	var menu_scene: PackedScene = load("res://scenes/main_menu.tscn")
 	var menu := menu_scene.instantiate()
 	root.add_child(menu)
@@ -400,7 +403,7 @@ func _test_main_menu_and_resolutions() -> void:
 
 
 func _test_future_letter_anchor_extensibility() -> void:
-	print("[5/7] Testing Extensible LoreLetterSpawner (Future Locations & Resources)...")
+	print("[5/10] Testing Extensible LoreLetterSpawner (Future Locations & Resources)...")
 	var spawner_script: GDScript = load("res://scripts/lore_letter_spawner.gd")
 	var mock_world := Node2D.new()
 	root.add_child(mock_world)
@@ -471,7 +474,7 @@ func _test_future_letter_anchor_extensibility() -> void:
 
 
 func _test_lore_reader_and_locator() -> void:
-	print("[6/7] Testing LoreReaderModal Sizing & LoreLocatorHud Proximity Arrows...")
+	print("[6/10] Testing LoreReaderModal Sizing & LoreLocatorHud Proximity Arrows...")
 	_inv.reset_to_default()
 	var reader_script: GDScript = load("res://scripts/lore_reader_modal.gd")
 	var locator_script: GDScript = load("res://scripts/lore_locator_hud.gd")
@@ -559,7 +562,7 @@ func _test_lore_reader_and_locator() -> void:
 
 
 func _test_full_e2e_gameplay_flow() -> void:
-	print("[7/7] Testing Full End-to-End Flow (Main -> Harvest -> Collect Letters -> Important Tab -> Pause)...")
+	print("[7/10] Testing Full End-to-End Flow (Main -> Harvest -> Collect Letters -> Important Tab -> Pause)...")
 	_inv.reset_to_default()
 	var main_scene: PackedScene = load("res://scenes/main.tscn")
 	var pickup_scene: PackedScene = load("res://scenes/pickup.tscn")
@@ -1137,7 +1140,7 @@ func _test_full_e2e_gameplay_flow() -> void:
 
 
 func _test_save_system_and_persistence() -> void:
-	print("[8/8] Testing Save System & Persistence...")
+	print("[8/10] Testing Save System & Persistence...")
 	_cleanup_test_saves_dir()
 	_assert_true(_save != null, "SaveManager autoload present")
 	_assert_true(not _save.has_any_saves(), "Test saves directory starts empty")
@@ -1327,7 +1330,7 @@ func _test_save_system_and_persistence() -> void:
 
 
 func _test_south_beach_border() -> void:
-	print("[9/9] Testing South Beach Border (Waves, Palms, Mini Pier, Coastal Fauna & Audio)...")
+	print("[9/10] Testing South Beach Border (Waves, Palms, Mini Pier, Coastal Fauna & Audio)...")
 	_inv.reset_to_default()
 	_save.clear_active_session()
 
@@ -1520,6 +1523,258 @@ func _test_south_beach_border() -> void:
 	_assert_true(not pg_script.can_place_at(player, player, Vector2(0.0, 440.0), "chest"), "PlacementGrid blocks placing chests on beach/pier")
 	_assert_true(not pg_script.can_place_at(player, player, Vector2(64.0, 480.0), "chest"), "PlacementGrid blocks placing chests in ocean water")
 
+	world.queue_free()
+	await process_frame
+	await process_frame
+
+
+func _test_multiplayer_coop_and_conflicts() -> void:
+	print("[10/10] Testing Co-op Multiplayer (Room Codes, Lobby Cap, Pause, Chest Locks, Pickups & Sync)...")
+	_assert_true(_mp != null, "MultiplayerManager autoload is registered")
+	var orig_mp_name: String = _mp.local_player_name
+
+	# 1. RoomCode encode/decode & checksum tamper detection
+	var rc_script: GDScript = load("res://scripts/room_code.gd")
+	var vectors := [
+		{"ip": "127.0.0.1", "port": 24565, "token": 1234},
+		{"ip": "192.168.1.42", "port": 24570, "token": 4095},
+		{"ip": "10.0.0.5", "port": 51234, "token": 1},
+		{"ip": "26.15.200.9", "port": 24565, "token": 777},
+	]
+	for vec in vectors:
+		var code: String = rc_script.encode(vec["ip"], vec["port"], vec["token"])
+		_assert_eq(code.length(), 15, "RoomCode formats as XXXX-XXXX-XXXXX (15 chars)")
+		_assert_true(code[4] == "-" and code[9] == "-", "RoomCode places hyphens at indexes 4 and 9")
+		_assert_true(not code.contains("0") and not code.contains("O") and not code.contains("1") and not code.contains("I"), "RoomCode excludes ambiguous chars 0/O/1/I")
+		var dec: Dictionary = rc_script.decode(code)
+		_assert_true(bool(dec.get("ok", false)), "RoomCode decodes valid code cleanly")
+		_assert_eq(String(dec.get("ip", "")), vec["ip"], "RoomCode round-trips IPv4")
+		_assert_eq(int(dec.get("port", 0)), vec["port"], "RoomCode round-trips port")
+		_assert_eq(int(dec.get("token", 0)), vec["token"], "RoomCode round-trips token")
+
+		# Tolerates lowercase and spaces
+		var sloppy := " " + code.to_lower().replace("-", " ") + " "
+		var dec_sloppy: Dictionary = rc_script.decode(sloppy)
+		_assert_true(bool(dec_sloppy.get("ok", false)) and String(dec_sloppy.get("ip", "")) == vec["ip"], "RoomCode tolerates lowercase and whitespace")
+
+		# Tampering with a single character fails checksum
+		var alt_char := "A" if code[0] != "A" else "B"
+		var tampered := alt_char + code.substr(1)
+		var dec_bad: Dictionary = rc_script.decode(tampered)
+		_assert_true(not bool(dec_bad.get("ok", false)), "RoomCode rejects single-char corrupted checksum")
+
+	_assert_true(not bool((rc_script.decode("") as Dictionary).get("ok", false)), "RoomCode rejects empty code")
+	_assert_true(not bool((rc_script.decode("ABCD-1234-ZZZZZ") as Dictionary).get("ok", false)), "RoomCode rejects ambiguous '1'")
+	_assert_eq(rc_script.encode("999.0.0.1", 24565, 10), "", "RoomCode rejects invalid IPv4 octet")
+	_assert_eq(rc_script.encode("127.0.0.1", 0, 10), "", "RoomCode rejects port 0")
+	var picked_ip: String = rc_script.pick_best_local_ipv4()
+	_assert_true(picked_ip.split(".").size() == 4, "pick_best_local_ipv4 returns a valid IPv4 string")
+
+	# 2. MainMenu Multiplayer panel sizing & Host room creation
+	_mp.leave_room("", false)
+	var menu_scene := load("res://scenes/main_menu.tscn") as PackedScene
+	var menu := menu_scene.instantiate()
+	root.add_child(menu)
+	await process_frame
+
+	var mp_panel: PanelContainer = menu._multiplayer_panel
+	_assert_true(mp_panel != null, "MainMenu builds _multiplayer_panel")
+	menu._show_panel(mp_panel)
+	await process_frame
+	var host_tab_sz := mp_panel.get_combined_minimum_size()
+	_assert_true(host_tab_sz.x <= 460.0 and host_tab_sz.y <= 258.0, "MultiplayerPanel (Criar Sala) fits inside 480x270 (%s)" % str(host_tab_sz))
+
+	mp_panel.set_tab("join")
+	await process_frame
+	var join_tab_sz := mp_panel.get_combined_minimum_size()
+	_assert_true(join_tab_sz.x <= 460.0 and join_tab_sz.y <= 258.0, "MultiplayerPanel (Entrar) fits inside 480x270 (%s)" % str(join_tab_sz))
+
+	_assert_eq(_mp.MAX_PLAYERS, 4, "Room supports max 4 players total")
+	_assert_eq(_mp.MAX_GUESTS, 3, "Host can invite up to 3 guest players")
+	var host_res: Dictionary = _mp.host_room("Arthur", 24610, "127.0.0.1")
+	_assert_true(bool(host_res.get("ok", false)), "Host successfully creates ENet room (%s)" % String(host_res.get("error", "")))
+	_assert_true(_mp.is_host() and _mp.is_multiplayer_active(), "MultiplayerManager enters HOST role")
+	_assert_eq(_mp.state, _mp.SessionState.LOBBY, "Newly created room starts in LOBBY state")
+	var decoded_room: Dictionary = rc_script.decode(_mp.get_room_code())
+	_assert_true(bool(decoded_room.get("ok", false)), "Generated room code decodes cleanly")
+	_assert_eq(int(decoded_room.get("port", 0)), _mp.room_port, "Room code embeds bound UDP port")
+	_assert_eq(int(decoded_room.get("token", 0)), _mp.room_token, "Room code embeds room handshake token")
+
+	await process_frame
+	_assert_true(mp_panel._lobby_view.visible, "MultiplayerPanel switches to Lobby view when room is active")
+	_assert_true(mp_panel._lobby_start_btn.visible, "Lobby shows Iniciar button for Host")
+	var lobby_sz := mp_panel.get_combined_minimum_size()
+	_assert_true(lobby_sz.x <= 460.0 and lobby_sz.y <= 258.0, "MultiplayerPanel (Lobby) fits inside 480x270 (%s)" % str(lobby_sz))
+
+	menu.queue_free()
+	await process_frame
+
+	# 3. Room capacity cap (Host + 3 guests = 4) & Kick slot release
+	_mp.players[2] = {"peer_id": 2, "name": "Bia", "slot": 1, "is_host": false, "pos": Vector2(-16.0, 12.0)}
+	_mp.players[3] = {"peer_id": 3, "name": "Caio", "slot": 2, "is_host": false, "pos": Vector2(24.0, 12.0)}
+	_mp.players[4] = {"peer_id": 4, "name": "Duda", "slot": 3, "is_host": false, "pos": Vector2(0.0, 32.0)}
+	_assert_eq(_mp.get_player_count(), 4, "Room holds Host + 3 guests (4 players)")
+	_assert_eq(_mp._find_free_slot(), -1, "Room rejects 5th player when all 3 guest slots are occupied")
+	_assert_true(_mp.kick_peer(2), "Host can kick a guest peer")
+	_assert_eq(_mp.get_player_count(), 3, "Kicking peer drops player count to 3")
+	_assert_eq(_mp._find_free_slot(), 1, "Kicking peer frees its slot for new invites")
+
+	# 4. World scene registration, snapshot, Pause without tree freeze, and conflict prevention
+	_inv.reset_to_default()
+	_inv.give_starter_tools()
+	_inv.add_item("chest", 1)
+	_mp.state = _mp.SessionState.IN_GAME
+
+	var main_scene := load("res://scenes/main.tscn") as PackedScene
+	var world := main_scene.instantiate()
+	root.add_child(world)
+	await process_frame
+	await process_frame
+
+	var player := world.get_node("WorldObjects/Player")
+	player.global_position = Vector2(8.0, 8.0)
+	var inv_ui := world.get_node("InventoryUI")
+	var pause_ctrl = inv_ui._pause_controller
+	var chest_modal := get_first_node_in_group("chest_modal")
+
+	_assert_true(_mp._world_ready, "Host world registers with MultiplayerManager")
+	_assert_true(_mp._net_entities.size() > 10, "Host indexes world harvestables, grass, letters, and beach resources")
+
+	var snap: Dictionary = _mp.build_world_snapshot(3)
+	_assert_true(snap.has("spawn_pos") and (snap["harvestables"] as Array).size() > 0, "World snapshot includes spawn_pos and harvestables")
+	_assert_true((snap["beach_palms"] as Array).size() > 0 and (snap["beach_shells"] as Array).size() > 0, "World snapshot includes beach palms and shells")
+	_assert_true((snap["players"] as Array).size() == 3, "World snapshot serializes active room players")
+
+	# 5. Multiplayer Pause keeps SceneTree unpaused and shows Sala panel
+	pause_ctrl.toggle_pause()
+	await process_frame
+	_assert_true(pause_ctrl.is_menu_open(), "Pause menu opens in multiplayer")
+	_assert_true(not paused, "Multiplayer Pause does NOT freeze SceneTree (keeps ENet live)")
+	_assert_true(_mp.local_menu_open and _mp.is_local_menu_blocking(), "Multiplayer Pause sets local_menu_open to block local input only")
+	_assert_true(pause_ctrl._room_button.visible, "Multiplayer Pause exposes Sala button")
+	_assert_true(pause_ctrl._save_button.visible, "Multiplayer Pause shows Salvar Jogo for Host")
+	_assert_eq(pause_ctrl._menu_button.text, "Encerrar Sala", "Host sees Encerrar Sala in Pause menu")
+	pause_ctrl.show_subpanel(pause_ctrl._room_panel)
+	await process_frame
+	var room_panel_sz: Vector2 = pause_ctrl._room_panel.get_combined_minimum_size()
+	_assert_true(room_panel_sz.x <= 460.0 and room_panel_sz.y <= 258.0, "In-game Sala panel fits inside 480x270 (%s)" % str(room_panel_sz))
+	pause_ctrl.toggle_pause()
+	await process_frame
+	_assert_true(not pause_ctrl.is_menu_open() and not _mp.is_local_menu_blocking(), "Closing multiplayer Pause clears local_menu_open")
+
+	# 6. Authoritative Chest Placement + Single-User Lock (both directions + auto-unlock on disconnect)
+	var chest_slot_idx := -1
+	for i in range(_inv.get_active_slot_count()):
+		if String(_inv.get_slot(i).get("item_id", "")) == "chest":
+			chest_slot_idx = i
+			break
+	_assert_true(chest_slot_idx >= 0, "Host has chest item ready to place")
+	var placed_pos := Vector2(40.0, 8.0)
+	_mp.request_place_chest(placed_pos, chest_slot_idx)
+	await process_frame
+	_assert_eq(_inv.get_item_count("chest"), 0, "Authoritative chest placement consumes 1 chest item")
+	var chests_in_world := get_nodes_in_group("world_chests")
+	_assert_true(chests_in_world.size() >= 1, "Authoritative chest spawns in WorldObjects")
+	var mp_chest := chests_in_world[0]
+	var chest_nid: String = mp_chest.net_id
+	_assert_true(not chest_nid.is_empty(), "Placed chest receives a unique net_id")
+
+	# Guest peer 3 locks the chest -> Host cannot open or break it
+	_mp._apply_host_open_chest(chest_nid, 3)
+	_assert_true(_mp.is_chest_locked(chest_nid) and _mp.is_chest_locked_by_other(chest_nid), "Chest lock records guest peer 3 as holder")
+	_assert_true(mp_chest._is_open, "Locked chest opens lid visual")
+	var denied_toasts: Array[String] = []
+	var toast_cb := func(txt: String) -> void: denied_toasts.append(txt)
+	_mp.toast_message.connect(toast_cb)
+	_mp.request_open_chest(chest_nid)
+	_mp.toast_message.disconnect(toast_cb)
+	_assert_true(not chest_modal.is_open(), "Host cannot open chest already locked by another player")
+	_assert_true(denied_toasts.size() == 1 and denied_toasts[0].contains("Baú em uso"), "Opening locked chest notifies player with toast")
+	var axe_item = _inv.get_item_data("stone_axe")
+	mp_chest.take_hit(axe_item, player.global_position)
+	_assert_eq(mp_chest._hp, mp_chest.max_hp, "Locked chest cannot be broken while guest has it open")
+
+	# Disconnecting peer 3 auto-releases the chest lock (no permanent soft-lock)
+	_mp._remove_peer_internal(3, "saiu da sala")
+	_assert_true(not _mp.is_chest_locked(chest_nid), "Disconnecting peer auto-releases held chest lock")
+	_assert_true(not mp_chest._is_open, "Auto-unlocked chest closes its lid")
+
+	# Reverse direction: Host opens chest -> Guest cannot break it while Host is using it
+	_mp.request_open_chest(chest_nid)
+	await process_frame
+	_assert_true(chest_modal.is_open() and _mp.is_chest_locked(chest_nid), "Host acquires chest lock cleanly once unlocked")
+	_mp._apply_host_hit(chest_nid, "stone_axe", player.global_position)
+	_assert_eq(mp_chest._hp, mp_chest.max_hp, "Guest cannot break chest while Host has it open")
+	chest_modal.close()
+	await process_frame
+	_assert_true(not _mp.is_chest_locked(chest_nid), "Closing ChestUI releases Host chest lock")
+
+	# 7. Atomic Pickup Claims (Zero Duplication Guarantee)
+	var wood_before: int = _inv.get_item_count("wood")
+	var auth_pickup: Node2D = _mp.spawn_authoritative_pickup("wood", 5, Vector2(56.0, 0.0), Vector2.ZERO, 0.2)
+	_assert_true(auth_pickup != null and not String(auth_pickup.net_id).is_empty(), "Host spawns authoritative pickup with net_id")
+	var pickup_nid: String = auth_pickup.net_id
+	_mp._apply_host_claim_pickup(pickup_nid, 4, 3) # Guest claims 3 of 5
+	_assert_eq(int(auth_pickup.amount), 2, "Partial guest claim decrements pickup stack from 5 to 2")
+	_mp.request_claim_pickup(pickup_nid, 5) # Host tries to claim 5, receives ONLY remaining 2
+	_assert_eq(_inv.get_item_count("wood"), wood_before + 2, "Atomic pickup claim prevents item duplication (Host gets only remaining 2)")
+	_assert_true(_mp.get_net_entity(pickup_nid) == null, "Fully claimed pickup is unregistered immediately")
+	_mp._apply_host_claim_pickup(pickup_nid, 4, 5) # Stale duplicate claim is safely ignored
+	_assert_eq(_inv.get_item_count("wood"), wood_before + 2, "Stale pickup claim after removal grants nothing")
+
+	# 8. RemotePlayer isolation & PlacementGrid protection
+	var avatar: Node2D = _mp.get_remote_avatar(4)
+	if avatar == null:
+		_mp._spawn_remote_avatar(4, _mp.players[4])
+		avatar = _mp.get_remote_avatar(4)
+	_assert_true(avatar != null, "RemotePlayer avatar spawns for connected peer")
+	_assert_eq(get_first_node_in_group("player"), player, "Local player remains sole member of 'player' group")
+	_assert_true(not avatar.is_in_group("player") and avatar.is_in_group("players") and avatar.is_in_group("remote_players"), "RemotePlayer joins 'players'/'remote_players' without hijacking 'player'")
+	avatar.apply_network_state({
+		"pos": Vector2(72.0, 24.0),
+		"vel": Vector2(40.0, 0.0),
+		"dir": "side",
+		"flip": false,
+		"anim": "walk_side",
+		"z": 0.0,
+		"tool": "stone_sword",
+		"off": "",
+		"bp": true,
+		"sleep": false,
+		"st": 0,
+	})
+	var pg_script: GDScript = load("res://scripts/placement_grid.gd")
+	_assert_true(not pg_script.can_place_at(player, player, avatar.global_position, "chest"), "PlacementGrid blocks placing chests on top of a RemotePlayer")
+
+	# 9. Shared Lore Letter Discovery
+	_mp._apply_host_letter_collected("north_gate", {
+		"id": "letter_north_gate",
+		"item_id": "lore_letter",
+		"category": "letter",
+		"title": "Carta no Muro",
+		"subtitle": "Encontrada no muro",
+		"body": "Texto compartilhado",
+		"icon_path": "res://assets/sprites/lore_letter.png",
+		"readable": true,
+		"meta": {"sign_id": "north_gate", "anchor_kind": "wall"},
+	}, 4)
+	_assert_true(_inv.has_important_item("letter_north_gate"), "Guest discovering a lore letter shares it with Host Important Items")
+	_assert_true(_mp.get_net_entity("l_north_gate") == null, "Shared lore letter is removed from world once found")
+
+	# 10. Guest save protection & Client Pause UI
+	_mp.role = _mp.Role.CLIENT
+	_assert_true(not _save.save_current_game(world), "Guest client cannot overwrite local save files")
+	pause_ctrl.toggle_pause()
+	await process_frame
+	_assert_true(not paused, "Client multiplayer Pause does NOT freeze SceneTree")
+	_assert_true(not pause_ctrl._save_button.visible, "Client Pause menu hides Salvar Jogo")
+	_assert_eq(pause_ctrl._menu_button.text, "Sair da Sala", "Client sees Sair da Sala in Pause menu")
+	pause_ctrl.toggle_pause()
+	await process_frame
+
+	# Clean teardown (avoid leaking ENet peer or overwriting user's multiplayer nickname)
+	_mp.leave_room("", false)
+	_mp.set_local_player_name(orig_mp_name)
 	world.queue_free()
 	await process_frame
 	await process_frame

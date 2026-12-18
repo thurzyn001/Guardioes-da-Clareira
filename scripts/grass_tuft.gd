@@ -20,6 +20,7 @@ static func clear_shared_caches() -> void:
 
 @onready var anim_sprite: AnimatedSprite2D = $AnimatedSprite2D
 
+var net_id: String = ""
 var _cooldown: float = 0.0
 var _is_cut: bool = false
 
@@ -105,17 +106,25 @@ func cut_with_sword(hit_origin: Vector2) -> bool:
 	AudioManager.play_sfx("grass_swish", 0.16, -4.0)
 
 	var container := get_parent()
+	var use_mp_host := MultiplayerManager != null and MultiplayerManager.is_host() and MultiplayerManager.is_in_game()
 	if container:
 		var drop_count := randi_range(1, 2)
 		var push_dir := (global_position - hit_origin).normalized()
 		if push_dir == Vector2.ZERO:
 			push_dir = Vector2.RIGHT
 		for i in range(drop_count):
-			var pickup := PICKUP_SCENE.instantiate()
-			pickup.global_position = global_position + Vector2(randf_range(-3.0, 3.0), randf_range(-2.0, 2.0))
+			var drop_pos := global_position + Vector2(randf_range(-3.0, 3.0), randf_range(-2.0, 2.0))
 			var dir := push_dir.rotated(randf_range(-0.65, 0.65))
-			pickup.setup("grass", 1, dir)
-			container.call_deferred("add_child", pickup)
+			if use_mp_host:
+				MultiplayerManager.spawn_authoritative_pickup("grass", 1, drop_pos, dir)
+			else:
+				var pickup := PICKUP_SCENE.instantiate()
+				pickup.global_position = drop_pos
+				pickup.setup("grass", 1, dir)
+				container.call_deferred("add_child", pickup)
+
+	if use_mp_host and not net_id.is_empty():
+		MultiplayerManager.notify_host_grass_cut(net_id)
 
 	cut.emit(self)
 
@@ -124,6 +133,20 @@ func cut_with_sword(hit_origin: Vector2) -> bool:
 	tw.tween_property(anim_sprite, "modulate:a", 0.0, 0.14)
 	tw.chain().tween_callback(queue_free)
 	return true
+
+
+func apply_network_cut() -> void:
+	if _is_cut or not is_inside_tree():
+		return
+	_is_cut = true
+	monitoring = false
+	monitorable = false
+	AudioManager.play_sfx("grass_swish", 0.16, -4.0)
+	cut.emit(self)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(anim_sprite, "scale", Vector2(1.25, 0.2), 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(anim_sprite, "modulate:a", 0.0, 0.14)
+	tw.chain().tween_callback(queue_free)
 
 
 func _on_animation_finished() -> void:

@@ -22,6 +22,7 @@ Inventory="*res://scripts/inventory_manager.gd"
 AudioManager="*res://scripts/audio_manager.gd"
 DisplayManager="*res://scripts/display_manager.gd"
 SaveManager="*res://scripts/save_manager.gd"
+MultiplayerManager="*res://scripts/multiplayer_manager.gd"
 
 [display]
 

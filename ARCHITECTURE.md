@@ -27,6 +27,11 @@ flowchart TD
     Menu --> Display
     Menu --> Save["Autoload SaveManager<br/>save_manager.gd + SaveSlotsPanel"]
     UI --> Save
+    Menu --> MP["Autoload MultiplayerManager<br/>multiplayer_manager.gd + RoomCode/MultiplayerPanel"]
+    Main --> MP
+    Player --> MP
+    UI --> MP
+    MP --> Remote["RemotePlayer<br/>remote_player.gd"]
     Ambience --> Critters["Bird e Critters"]
     Spawner --> Lore["LoreSign (Cartas)<br/>lore_sign.gd + LoreLetterCatalog"]
 ```
@@ -34,10 +39,10 @@ flowchart TD
 ## Fluxo de inicialização
 
 1. `project.godot` define `scenes/main_menu.tscn` como cena inicial.
-2. Os autoloads `Inventory`, `AudioManager`, `DisplayManager` e `SaveManager` são carregados antes das cenas.
-3. `main_menu.gd` monta o menu compacto (**Novo Jogo**, **Continuar** contextual quando há saves, **Opções** e **Sair**), o painel de saves (`SaveSlotsPanel`) e o painel unificado em abas (`SettingsTabbedPanel` com **Áudio**, **Vídeo**, **Controles** e **Créditos**).
-4. Ao criar um novo save ou continuar um existente, o menu prepara o estado no `SaveManager` e troca para `scenes/main.tscn`.
-5. A cena principal instancia o jogador, a UI de inventário e o cursor, cria ou restaura os nós de mundo via `SaveManager`, e pula o `IntroSequence` automaticamente quando o save já concluiu a introdução.
+2. Os autoloads `Inventory`, `AudioManager`, `DisplayManager`, `SaveManager` e `MultiplayerManager` são carregados antes das cenas.
+3. `main_menu.gd` monta o menu compacto (**Novo Jogo**, **Continuar** contextual quando há saves, **Multiplayer**, **Opções** e **Sair**), o painel de saves (`SaveSlotsPanel`), o painel multiplayer (`MultiplayerPanel`) e o painel unificado em abas (`SettingsTabbedPanel` com **Áudio**, **Vídeo**, **Controles** e **Créditos**).
+4. Ao iniciar solo ou como Host multiplayer, o menu prepara o estado no `SaveManager` e troca para `scenes/main.tscn`. Convidados limpam a sessão de save local (`SaveManager.clear_active_session()`), entram direto em `scenes/main.tscn` pulando o `IntroSequence` e recebem o snapshot autoritativo completo do mundo enviado pelo Host.
+5. A cena principal instancia o jogador, a UI de inventário e o cursor, cria ou restaura os nós de mundo via `SaveManager` (ou via `MultiplayerManager.apply_world_snapshot()` em clientes), e registra a cena no `MultiplayerManager` quando há sala ativa.
 
 ## Cena principal
 
@@ -59,15 +64,18 @@ flowchart TD
 
 ### Jogador
 
-Arquivo principal: `scripts/player.gd`, com a cena `scenes/player.tscn`, organizado como orquestrador sobre 5 componentes modulares:
+Arquivo principal: `scripts/player.gd`, com a cena `scenes/player.tscn`, organizado como orquestrador sobre componentes modulares:
 
 - `scripts/player_stamina.gd` (`PlayerStamina`): consumo, atraso de regeneração, exaustão e recuperação
 - `scripts/player_movement.gd` (`PlayerMovement`): física vertical de pulo, subida/equilíbrio em pedras, proteção contra sobreposição e detecção de *bonk* no sprint
 - `scripts/player_tool_controller.gd` (`PlayerToolController`): troca suave de mão, renderização da mão principal e da mão esquerda (`OffHandPivot`), postura nas costas, balanço sincronizado no ar e arremesso de fidget
 - `scripts/player_back_visuals.gd` (`PlayerBackVisuals`): extensão sutil (+1–2 px) animada do cachecol/capinha ao andar/correr (com e sem mochila) e mochilinha equipada nas costas sem que a capinha tampe a mochila
-- `scripts/placement_grid.gd` (`PlacementGrid`): grade verde com bordas e validação unificada de posicionamento (distância do muro, portão norte, bordas do mapa, recursos, baús e jogador)
+- `scripts/player_backpack_rummage.gd` (`PlayerBackpackRummage`): animação de agachar e mexer na mochila enquanto o inventário está aberto
+- `scripts/placement_grid.gd` (`PlacementGrid`): grade verde com bordas e validação unificada de posicionamento (distância do muro, portão norte, bordas do mapa, recursos, baús, jogador local e jogadores remotos)
 - `scripts/player_animator.gd` (`PlayerAnimator`): direção em 8 setores, fila de estados especiais (`BONK_FALL`, `SLEEP_FALL`, `DUST_OFF`), fidgets e ciclo idle→sentar→dormir
 - `scripts/player_camera_fx.gd` (`PlayerCameraFX`): zoom, tremor de câmera, sombra dinâmica, partículas, passos e ajuste de `z_index` ao olhar para o norte
+
+Em sessões multiplayer, apenas o jogador local permanece no grupo `"player"` (preservando câmera, HUD, prompts e áudio locais), enquanto o jogador local e os avatares remotos compartilham o grupo `"players"` (usado por `WorldSpawner` e `CritterBase`) e avatares remotos integram `"remote_players"` (bloqueando colocação de baús sobre amigos em `PlacementGrid`).
 
 Componentes vizinhos:
 
@@ -163,7 +171,21 @@ Grande parte da UI é construída por código, não montada visualmente nas cena
 - `scripts/inventory_objectives_tab.gd`: aba **Objetivos** do inventário (`InventoryObjectivesTab`) com filtros **Ativos**, **Concluídos** e **Todos** sincronizada via sinal `objectives_changed`
 - `scripts/lore_reader_modal.gd`: modal compartilhado de leitura/releitura em pergaminho (`LoreReaderModal`)
 - `scripts/lore_locator_hud.gd`: setas de localização por proximidade para cartas não lidas (`LoreLocatorHud`)
-- `scripts/pause_menu_controller.gd`: menu de pausa e subpainéis (`Música e Sons`, `Vídeo e Tela`, `Controles`, `Créditos`)
+- `scripts/pause_menu_controller.gd`: menu de pausa e subpainéis (`Sala` no multiplayer, `Música e Sons`, `Vídeo e Tela`, `Controles`, `Créditos`). Em modo multiplayer, abrir a pausa ativa `MultiplayerManager.local_menu_open` sem pausar `SceneTree`, mantendo pacotes ENet e o mundo sincronizados.
+- `scripts/multiplayer_panel.gd`: painel com abas `Criar Sala` / `Entrar` / `Lobby` (no menu principal) e fábrica do subpainel `Sala` (na pausa in-game) com cópia/cola do código e controle de expulsão pelo Host.
+
+### Multiplayer Co-op
+
+Autoload: `MultiplayerManager`, em `scripts/multiplayer_manager.gd`, com modelo **Host autoritativo** via `ENetMultiplayerPeer` (Host + até 3 convidados = máximo de 4 jogadores):
+
+- `scripts/room_code.gd` (`RoomCode`): codificador/decodificador Base32 sem caracteres ambíguos (`XXXX-XXXX-XXXXX`, excluindo `0/O/1/I`) que empacota IPv4, porta UDP (`24565–24584`), token de 12 bits da sala e checksum de 5 bits com máscara de ofuscação.
+- `scripts/remote_player.gd` (`RemotePlayer`): avatar interpolado (`CharacterBody2D`, `collision_layer = 2`, `collision_mask = 0` para interagir com `GrassTuft` sem bloquear amigos) que replica animações, direção, pulo, ferramentas nas duas mãos, golpes, `PlayerBackVisuals`, `SleepBubble` e etiqueta colorida de nome.
+- **Snapshot e autoridade do mundo:** ao entrar na cena principal, o Host indexa entidades em `_net_entities` e envia um snapshot completo (`build_world_snapshot` / `apply_world_snapshot`) cobrindo árvores, pedras, grama, recursos/conchas/garrafa da praia, cartas restantes/coletadas, mochila inicial (com concessão automática de kit inicial caso o Host já tenha coletado), baús colocados e pickups.
+- **Prevenção de conflitos e duplicação:**
+  - **Pickups atômicos:** reivindicações (`request_claim_pickup`) passam pelo Host, que decrementa ou remove o `Pickup` antes de conceder os itens (e devolve eventual excedente ao chão se o inventário encher no intervalo).
+  - **Baús com trava exclusiva:** `_chest_locks` permite apenas um jogador por vez em cada `WorldChest`, impede quebrar um baú aberto por qualquer jogador, replica alterações apenas aos demais pares e libera a trava automaticamente se o portador desconectar.
+  - **Recursos e lore sincronizados:** golpes em `Harvestable`/`WorldChest`, cortes em `GrassTuft`, coleta de `BeachShell` e respawns são autorizados pelo Host; cartas e a Carta na Garrafa são compartilhadas com todos os jogadores ao serem encontradas.
+  - **Proteção de saves:** apenas o Host grava o progresso em `SaveManager`; clientes têm salvamento manual e auto-save bloqueados.
 - `scripts/display_manager.gd`: autoload de vídeo/tela (`Janela`, `Janela em Tela Cheia` e `Tela Cheia`), tamanhos predefinidos, atalho `F11` / `Alt+Enter` e persistência
 - `scripts/intro_sequence.gd`: sequência de abertura (`IntroSequence`, layer `28`) executada ao entrar em `main.tscn` com animação do personagem acordando, se levantando, olhando ao redor e monólogo interno em caixa de diálogo
 - `scripts/objective_hud.gd`: rastreador dinâmico de **Objetivos** no canto superior esquerdo — inicia apenas com *Explorar a clareira*, cria/atualiza objetivos ao explorar e oculta cada objetivo concluído do HUD após alguns segundos (mantendo o histórico acessível na aba **Objetivos** do inventário)
@@ -182,7 +204,7 @@ Ao adicionar um controle novo, prefira criar uma ação no Input Map e document�
 
 ## Persistência
 
-São salvos em `user://`: configurações de áudio (`audio_settings.cfg`), configurações de vídeo/tela (`display_settings.cfg`) e múltiplos saves de gameplay (`saves/*.json` via `SaveManager`: jogador, inventário, equipamentos, cartas, objetivos, recursos da clareira e baús colocados com seus itens).
+São salvos em `user://`: configurações de áudio (`audio_settings.cfg`), configurações de vídeo/tela (`display_settings.cfg`), apelido do jogador no multiplayer (`multiplayer_settings.cfg`) e múltiplos saves de gameplay (`saves/*.json` via `SaveManager`: jogador, inventário, equipamentos, cartas, objetivos, recursos da clareira e baús colocados com seus itens; em multiplayer, apenas o Host persiste o mundo).
 
 ## Build
 

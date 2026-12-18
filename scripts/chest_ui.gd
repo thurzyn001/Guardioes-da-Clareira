@@ -126,11 +126,15 @@ func close() -> void:
 		return
 	_is_open = false
 	visible = false
+	var closed_net_id := ""
 	if _active_chest and is_instance_valid(_active_chest):
+		closed_net_id = _active_chest.net_id
 		if _active_chest.chest_changed.is_connected(_refresh):
 			_active_chest.chest_changed.disconnect(_refresh)
 		_active_chest.set_lid_open(false)
 	_active_chest = null
+	if MultiplayerManager and MultiplayerManager.is_in_game() and not closed_net_id.is_empty():
+		MultiplayerManager.notify_chest_closed(closed_net_id)
 
 	var tree := get_tree()
 	if tree:

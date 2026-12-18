@@ -3,6 +3,7 @@ extends Area2D
 
 const WorldLayoutScript := preload("res://scripts/world_layout.gd")
 
+var net_id: String = ""
 var item_id: String = "wood"
 var amount: int = 1
 var pickup_delay: float = 0.28
@@ -16,6 +17,7 @@ var _age: float = 0.0
 var _bob_offset: float = 0.0
 var _full_warn_cooldown: float = 0.0
 var _target_player: Node2D = null
+var _claim_pending: bool = false
 
 
 func setup(p_item_id: String, p_amount: int, launch_dir: Vector2, p_pickup_delay: float = 0.28) -> void:
@@ -59,16 +61,22 @@ func _physics_process(delta: float) -> void:
 		if _target_player:
 			var to_player := _target_player.global_position - global_position
 			var dist := to_player.length()
+			var use_mp_claim := MultiplayerManager != null and MultiplayerManager.is_in_game() and not net_id.is_empty()
 			if dist < 10.0:
 				if Inventory.has_space_for(item_id, 1):
-					var prev_amount := amount
-					var leftover := Inventory.add_item(item_id, amount)
-					if leftover < prev_amount:
-						AudioManager.play_sfx("pickup", 0.08, -2.0)
-					if leftover <= 0:
-						queue_free()
-						return
-					amount = leftover
+					if use_mp_claim:
+						if not _claim_pending:
+							_claim_pending = true
+							MultiplayerManager.request_claim_pickup(net_id, Inventory.get_available_space_for(item_id))
+					else:
+						var prev_amount := amount
+						var leftover := Inventory.add_item(item_id, amount)
+						if leftover < prev_amount:
+							AudioManager.play_sfx("pickup", 0.08, -2.0)
+						if leftover <= 0:
+							queue_free()
+							return
+						amount = leftover
 				elif _full_warn_cooldown <= 0.0:
 					_full_warn_cooldown = 1.6
 					_z_velocity = 36.0

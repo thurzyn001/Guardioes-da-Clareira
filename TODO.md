@@ -14,7 +14,7 @@ Prioridades:
 
 - [x] Documentação viva estruturada (`README.md`, `AGENTS.md`, `ARCHITECTURE.md`, `docs/GAME_DESIGN.md`, `docs/TECHNICAL_AUDIT.md`)
 - [x] Regras obrigatórias de UI e itens registradas em `AGENTS.md` e `docs/GAME_DESIGN.md` (UI enxuta, dimensionamento adaptativo por aba e paridade visual de sprites na mão, chão e baú/inventário)
-- [x] Sequência inicial de despertar com monólogo (`IntroSequence`) e rastreador dinâmico de objetivos (`ObjectiveHud`) com auto-ocultação após conclusão e histórico na aba **Objetivos** (`Ativos` / `Concluídos` / `Todos`)
+- [x] Sequência inicial de despertar com monólogo (`IntroSequence`), notificação superior em fila (`ObjectiveToast`: *"Enviado para Objetivos"* / *"Objetivo concluído"*), rastreador de objetivos fixados (`ObjectiveHud` recolhível/expansível) e aba **Objetivos** aprimorada (`InventoryObjectivesTab` com filtros `Todos`/`Ativos`/`Fixados`/`Concluídos`, ordenação `Padrão`/`A-Z`/`Z-A`/`Recentes`/`Status`, pin na tela, cards expansíveis/recolhíveis e persistência no save)
 - [x] Mochila inicial (`StarterBackpack`) junto à *Carta do Último Vigia*, ferramentas iniciais (espada, picareta, machado), grama cortável com espada, seiva e gravetos de árvores
 - [x] Inventário semitransparente e adaptativo com painel **Você** lado a lado na **Mochila**, slot único de **Mão Esquerda** (`off_hand`) com suporte a pilhas, troca rápida com `F`, arrastar/soltar entre equipamentos e slots, drop parcial com slider e animação de agachar e mexer na mochila (`PlayerBackpackRummage`)
 - [x] Aba **Crafting** (`CraftingCatalog`) com `Baú`, refinamento de `Gravetos` e `Tocha Simples` (marcada como WIP)
@@ -51,7 +51,7 @@ Prioridades:
 - [ ] **P2 — Sincronizar detalhes restantes da documentação e versão de save:** `docs/GAME_DESIGN.md` ainda cita `user://savegame.json` e falta validar `schema_version` ao ler saves (`ARCHITECTURE.md` e os rótulos `[1/10]..[10/10]` de `tests/run_tests.gd` já foram sincronizados).
   - Atualizar o caminho do save em `docs/GAME_DESIGN.md` para `user://saves/*.json`.
   - Validar `schema_version` ao ler saves e definir mensagens/fallbacks para versões desconhecidas ou antigas antes de mudar o formato.
-- [ ] **P2 — Revisar contadores extras nas abas de inventário:** a aba **Objetivos** mostra totais de objetivos e a aba **Importantes** mostra quantidade de cartas; confirmar se esses resumos são necessários conforme a regra de UI enxuta do projeto.
+- [ ] **P2 — Revisar contadores extras na aba Importantes:** o resumo numérico da aba **Objetivos** foi removido para manter UI enxuta; falta confirmar se o contador de cartas na aba **Importantes** deve ser mantido.
 
 ---
 

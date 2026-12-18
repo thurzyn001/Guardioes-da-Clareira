@@ -600,12 +600,21 @@ func _test_full_e2e_gameplay_flow() -> void:
 	_assert_true(inv_ui._intro_sequence != null and inv_ui._intro_sequence.is_active(), "IntroSequence starts automatically on entering Main")
 	_assert_true(bool(player.is_in_cutscene), "Player is locked in wake-up cutscene during intro")
 	_assert_true(not inv_ui._objective_hud.visible, "ObjectiveHud stays hidden during wake-up intro")
+	_assert_true(not inv_ui._objective_toast.visible, "ObjectiveToast stays hidden during wake-up intro")
 	inv_ui._intro_sequence.advance_dialogue()
 	_assert_eq(inv_ui._intro_sequence.get_phase(), inv_ui._intro_sequence.Phase.DIALOGUE, "Advancing during wake animation opens self-dialogue monologue")
 	inv_ui._intro_sequence.skip()
 	_assert_true(not inv_ui._intro_sequence.is_active() and not bool(player.is_in_cutscene), "Finishing intro restores player control")
-	_assert_true(inv_ui._objective_hud.visible, "ObjectiveHud becomes visible after intro finishes")
-	_assert_eq(inv_ui._objective_hud.get_visible_objective_ids(), ["explore_clearing"], "ObjectiveHud initially shows only Explorar a clareira")
+	_assert_true(not inv_ui._objective_hud.visible, "ObjectiveHud stays clean/hidden when no objective is pinned")
+	_assert_eq(inv_ui._objective_hud.get_visible_objective_ids(), [], "No unpinned objectives stay stuck on HUD by default")
+	_assert_true(inv_ui._objective_toast.visible and inv_ui._objective_toast.is_showing(), "Top ObjectiveToast announces initial objective after intro finishes")
+	var init_toast: Dictionary = inv_ui._objective_toast.get_active_notification()
+	_assert_eq(String(init_toast.get("title", "")), "Explorar a clareira", "Initial top toast displays Explorar a clareira")
+	_assert_true(String(init_toast.get("subtitle", "")).contains("Objetivos"), "Initial top toast informs it was sent to Objetivos")
+	inv_ui._objective_toast.advance_timer(0.30)
+	inv_ui._objective_toast.advance_timer(3.20)
+	inv_ui._objective_toast.advance_timer(0.45)
+	_assert_true(not inv_ui._objective_toast.is_showing() and not inv_ui._objective_toast.visible, "ObjectiveToast auto-hides cleanly after fade-in, hold, and fade-out")
 	_assert_true(not inv_ui._objective_hud.is_objective_done("explore_clearing"), "Explorar a clareira starts incomplete")
 
 	var signs := get_nodes_in_group("lore_signs")
@@ -669,35 +678,43 @@ func _test_full_e2e_gameplay_flow() -> void:
 
 	# Test dynamic objectives triggered by passing near the northern gate, backpack, and letters
 	var saved_player_pos: Vector2 = player.global_position
+	inv_ui._objective_toast.clear_queue()
 	player.global_position = Vector2(0.0, -305.0)
 	inv_ui._objective_hud.poll_discoveries()
 	_assert_true(inv_ui._objective_hud.has_objective("explore_gate"), "Approaching northern wall dynamically adds Explorar o portão ao norte")
 	_assert_true(inv_ui._objective_hud.is_objective_done("explore_clearing"), "First discovery marks Explorar a clareira complete")
 	_assert_true(not inv_ui._objective_hud.is_objective_done("explore_gate"), "Gate objective remains open until player reaches the gate entrance")
+	_assert_true(inv_ui._objective_toast.is_showing(), "Discovering explore_gate shows top notification toast")
+	_assert_true(not inv_ui._objective_hud.visible, "Unpinned newly discovered objective stays off permanent HUD until pinned")
+
+	# Pin explore_gate -> appears on top-left HUD, supports collapsing/expanding HUD, and auto-unpins after completion
+	inv_ui._objective_hud.set_objective_pinned("explore_gate", true)
+	_assert_true(inv_ui._objective_hud.visible and inv_ui._objective_hud.is_row_visible_in_hud("explore_gate"), "Pinning explore_gate shows it in top-left ObjectiveHud")
+	inv_ui._objective_hud.toggle_hud_collapsed()
+	_assert_true(inv_ui._objective_hud.is_hud_collapsed() and not inv_ui._objective_hud.is_row_visible_in_hud("explore_gate"), "Collapsing ObjectiveHud folds pinned rows cleanly")
+	inv_ui._objective_hud.toggle_hud_collapsed()
+	_assert_true(not inv_ui._objective_hud.is_hud_collapsed() and inv_ui._objective_hud.is_row_visible_in_hud("explore_gate"), "Expanding ObjectiveHud restores pinned rows")
 
 	player.global_position = Vector2(0.0, -430.0)
 	inv_ui._objective_hud.poll_discoveries()
 	_assert_true(inv_ui._objective_hud.is_objective_done("explore_gate"), "Reaching the northern gate entrance completes Explorar o portão ao norte")
-	_assert_true(inv_ui._objective_hud.is_row_visible_in_hud("explore_gate"), "Completed objective remains briefly visible on HUD before auto-hiding")
+	_assert_true(inv_ui._objective_hud.is_row_visible_in_hud("explore_gate"), "Completed pinned objective remains briefly visible on HUD before auto-unpinning")
 	inv_ui._objective_hud.advance_hud_dismiss_timers(3.5)
-	_assert_true(not inv_ui._objective_hud.is_row_visible_in_hud("explore_gate"), "Completed objective disappears from HUD after short delay")
-	_assert_true(not inv_ui._objective_hud.is_row_visible_in_hud("explore_clearing"), "Completed explore_clearing disappears from HUD after short delay")
-	_assert_eq(inv_ui._objective_hud.visible, not inv_ui._objective_hud.get_visible_objective_ids().is_empty(), "ObjectiveHud visibility matches whether active HUD rows remain")
-	# Also verify ObjectiveHud hides completely when every discovered row is dismissed, then reappears on new discovery
-	if inv_ui._objective_hud.get_visible_objective_ids().is_empty():
-		_assert_true(not inv_ui._objective_hud.visible, "ObjectiveHud panel hides when no active rows remain")
-	else:
-		_assert_true(inv_ui._objective_hud.has_objective("find_info"), "Remaining active row at gate is find_info spotted from north_gate letter")
+	_assert_true(not inv_ui._objective_hud.is_objective_pinned("explore_gate") and not inv_ui._objective_hud.is_row_visible_in_hud("explore_gate"), "Completed pinned objective auto-unpins from HUD after short delay")
+	_assert_true(not inv_ui._objective_hud.visible, "ObjectiveHud panel hides cleanly when no pinned objectives remain")
 
 	if watcher_letter and starter_bp:
+		inv_ui._objective_toast.clear_queue()
 		player.global_position = starter_bp.global_position + Vector2(-80.0, 0.0)
 		inv_ui._objective_hud.poll_discoveries()
 		inv_ui._lore_locator.refresh_arrows()
 		_assert_true(inv_ui._lore_locator.active_arrows.size() >= 1, "In-game LoreLocatorHud detects nearby unread letter")
 		_assert_true(inv_ui._objective_hud.has_objective("check_backpack"), "Spotting StarterBackpack dynamically adds Ver o que há na mochila")
-		_assert_true(inv_ui._objective_hud.visible, "ObjectiveHud reappears automatically when a new objective is discovered")
+		_assert_true(inv_ui._objective_toast.is_showing(), "Discovering backpack/letter shows top ObjectiveToast notification")
 		_assert_true(inv_ui._objective_hud.has_objective("find_info"), "Spotting nearby letter dynamically adds Encontrar informações")
 		_assert_true(not inv_ui._objective_hud.has_objective("gather_torch_materials"), "Torch materials objective waits until tools are discovered in backpack")
+		var status_sorted: Array[Dictionary] = inv_ui._objective_hud.get_objectives("all", "status")
+		_assert_true(status_sorted.size() >= 4 and not bool(status_sorted[0].get("done", true)) and bool(status_sorted[status_sorted.size() - 1].get("done", false)), "Status sort lists active objectives before completed ones")
 
 		# Collect backpack BEFORE reading any letter -> still unlocks torch materials objective!
 		var granted_from_bp: Array = starter_bp.call("collect")
@@ -965,7 +982,7 @@ func _test_full_e2e_gameplay_flow() -> void:
 	_assert_true(chest_drop_ids.has("chest") and chest_drop_ids.has("wood") and chest_drop_ids.has("sap"), "Breaking WorldChest drops chest + all stored items (got %s)" % str(chest_drop_ids))
 	await process_frame
 
-	_assert_true(inv_ui._objective_hud._complete_lbl.visible, "ObjectiveHud marks completion when all 4 letters + torch materials done")
+	_assert_true(inv_ui._objective_hud._all_done_now and inv_ui._objective_hud._all_done_announced, "ObjectiveHud records and announces all-objectives completion when all 4 letters + torch materials done")
 	_inv.toggle_inventory(1)
 	_assert_true(_inv.is_inventory_open, "Inventory toggles open")
 	await physics_frame
@@ -1046,9 +1063,57 @@ func _test_full_e2e_gameplay_flow() -> void:
 	await process_frame
 	_assert_eq(inv_ui.get_active_tab(), "objectives", "InventoryUI switches cleanly to Objectives tab")
 	_assert_eq(inv_ui.get_objectives_filter(), "all", "Objectives tab defaults to Todos filter")
+	_assert_eq(inv_ui.get_objectives_sort(), "default", "Objectives tab defaults to Padrão sort")
 	_assert_eq(inv_ui._objective_hud.get_objectives("all").size(), 5, "Objectives tab lists all 5 discovered objectives under Todos")
 	_assert_eq(inv_ui._objective_hud.get_objectives("completed").size(), 5, "Objectives tab lists all 5 completed objectives under Concluídos")
 	_assert_eq(inv_ui._objective_hud.get_objectives("active").size(), 0, "Objectives tab shows 0 active objectives once all are completed")
+	_assert_eq(inv_ui._objective_hud.get_objectives("pinned").size(), 0, "Objectives tab shows 0 pinned objectives initially")
+
+	# Test individual expand/collapse per quest card
+	_assert_true(not inv_ui._objectives_section.is_card_details_visible("find_info"), "Quest cards start collapsed for a clean compact list")
+	var obj_collapsed_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
+	inv_ui._objective_hud.toggle_objective_expanded("find_info")
+	await process_frame
+	_assert_true(inv_ui._objectives_section.is_card_details_visible("find_info"), "Toggling a quest chevron expands its description and step progress")
+	_assert_true(not inv_ui._objectives_section.is_card_details_visible("gather_torch_materials"), "Other quest cards remain collapsed independently")
+	inv_ui._objective_hud.toggle_objective_expanded("gather_torch_materials")
+	await process_frame
+	_assert_true(inv_ui._objectives_section.is_card_details_visible("gather_torch_materials"), "Second quest expands independently with its own step progress")
+	var obj_expanded_sz: Vector2 = inv_ui.get_inventory_panel_min_size()
+	_assert_true(obj_expanded_sz.y >= obj_collapsed_sz.y, "Expanded quest cards grow smoothly within scroll bounds")
+	_assert_true(obj_expanded_sz.x <= 440.0 and obj_expanded_sz.y <= 255.0, "Expanded Objectives tab fits within 480x270 viewport (min=%s)" % str(obj_expanded_sz))
+	inv_ui._objective_hud.toggle_objective_expanded("find_info")
+	inv_ui._objective_hud.toggle_objective_expanded("gather_torch_materials")
+	await process_frame
+	_assert_true(not inv_ui._objectives_section.is_card_details_visible("find_info"), "Toggling quest chevron again collapses the card cleanly")
+
+	# Test Pin/Unpin + Fixados filter + sorting (A-Z, Z-A, Recentes, Padrão)
+	inv_ui._objective_hud.set_objective_pinned("gather_torch_materials", true)
+	await process_frame
+	inv_ui.set_objectives_filter("pinned")
+	await process_frame
+	_assert_eq(inv_ui._objectives_section.get_rendered_objective_ids(), ["gather_torch_materials"], "Fixados filter shows only pinned objectives")
+	inv_ui.set_objectives_filter("all")
+	inv_ui.set_objectives_sort("alpha_asc")
+	await process_frame
+	var alpha_ids: Array[String] = inv_ui._objectives_section.get_rendered_objective_ids()
+	_assert_eq(alpha_ids[0], "find_info", "A-Z sort places 'Encontrar informações' first (got %s)" % str(alpha_ids))
+	_assert_eq(alpha_ids[alpha_ids.size() - 1], "check_backpack", "A-Z sort places 'Ver o que há na mochila' last (got %s)" % str(alpha_ids))
+	inv_ui.set_objectives_sort("alpha_desc")
+	await process_frame
+	var desc_ids: Array[String] = inv_ui._objectives_section.get_rendered_objective_ids()
+	_assert_eq(desc_ids[0], "check_backpack", "Z-A sort places 'Ver o que há na mochila' first")
+	_assert_eq(desc_ids[desc_ids.size() - 1], "find_info", "Z-A sort places 'Encontrar informações' last")
+	inv_ui.set_objectives_sort("recent")
+	await process_frame
+	var recent_ids: Array[String] = inv_ui._objectives_section.get_rendered_objective_ids()
+	_assert_eq(recent_ids[recent_ids.size() - 1], "explore_clearing", "Recentes sort places earliest objective 'explore_clearing' last")
+	inv_ui.set_objectives_sort("default")
+	await process_frame
+	var default_ids: Array[String] = inv_ui._objectives_section.get_rendered_objective_ids()
+	_assert_eq(default_ids[0], "gather_torch_materials", "Padrão sort floats pinned objectives to the top")
+	inv_ui._objective_hud.set_objective_pinned("gather_torch_materials", false)
+
 	inv_ui.set_objectives_filter("completed")
 	_assert_eq(inv_ui.get_objectives_filter(), "completed", "Objectives tab switches to Concluídos filter")
 	inv_ui.set_objectives_filter("active")
@@ -1064,6 +1129,7 @@ func _test_full_e2e_gameplay_flow() -> void:
 	inv_ui.set_inventory_tab("important")
 	_assert_eq(inv_ui._tab_important_btn.text, "Importantes", "Important Items tab displays clean title without parentheses counter")
 	_assert_eq(inv_ui._objectives_section._filter_active_btn.text, "Ativos", "Objectives Ativos filter has no parentheses counter")
+	_assert_eq(inv_ui._objectives_section._filter_pinned_btn.text, "Fixados", "Objectives Fixados filter has no parentheses counter")
 	_assert_eq(inv_ui._objectives_section._filter_completed_btn.text, "Concluídos", "Objectives Concluídos filter has no parentheses counter")
 	_assert_eq(inv_ui._objectives_section._filter_all_btn.text, "Todos", "Objectives Todos filter has no parentheses counter")
 	inv_ui.reread_important_item("letter_north_gate")
@@ -1283,6 +1349,9 @@ func _test_save_system_and_persistence() -> void:
 	chest1.add_item("wood", 5)
 
 	inv_ui1._objective_hud.refresh()
+	inv_ui1._objective_hud.set_objective_pinned("find_info", true)
+	inv_ui1._objective_hud.set_objective_expanded("find_info", true)
+	inv_ui1._objective_hud.set_sort_mode("alpha_asc")
 	await process_frame
 
 	p1._anim.body_sector = 4
@@ -1334,6 +1403,11 @@ func _test_save_system_and_persistence() -> void:
 
 	_assert_eq(get_nodes_in_group("starter_backpacks").size(), 0, "Collected StarterBackpack stays absent on load")
 	_assert_true(inv_ui2._objective_hud.has_objective("find_info"), "Objective progress restored on load")
+	_assert_true(inv_ui2._objective_hud.is_objective_pinned("find_info"), "Pinned objective state persists across save/load")
+	_assert_true(inv_ui2._objective_hud.is_objective_expanded("find_info"), "Expanded objective state persists across save/load")
+	_assert_eq(inv_ui2._objective_hud.get_sort_mode(), "alpha_asc", "Objectives sort preference persists across save/load")
+	_assert_true(inv_ui2._objective_hud.visible, "ObjectiveHud restores visible when a pinned quest is loaded")
+	_assert_true(not inv_ui2._objective_toast.is_showing(), "Loading a save does not spam old objective notifications")
 
 	# Pause menu manual Save button test
 	inv_ui2._pause_controller.toggle_pause()

@@ -97,7 +97,7 @@ Autoload: `Inventory`, em `scripts/inventory_manager.gd`, apoiado por `scripts/i
 
 `scripts/item_data.gd` define o recurso `ItemData`, com nome, descrição, ícone, tipo de ferramenta, alvo válido, dano, slot de equipamento, tipo colocável e tamanho da pilha.
 
-A apresentação fica em `scripts/inventory_ui.gd` como orquestrador sobre componentes dedicados: `HotbarHud` (`scripts/hotbar_hud.gd`), `InventoryDropBar` (`scripts/inventory_drop_bar.gd`), `InventoryCharacterTab`, `InventoryCraftingTab`, `InventoryImportantTab` (`scripts/inventory_important_tab.gd`), `InventoryObjectivesTab`, `InventorySlotButton`, `ChestModal`, `LoreReaderModal`, `LoreLocatorHud`, `PauseMenuController`, `NowPlayingToast` e `DevMusicPanel`.
+A apresentação fica em `scripts/inventory_ui.gd` como orquestrador sobre componentes dedicados: `HotbarHud` (`scripts/hotbar_hud.gd`), `InventoryDropBar` (`scripts/inventory_drop_bar.gd`), `InventoryCharacterTab`, `InventoryCraftingTab`, `InventoryImportantTab` (`scripts/inventory_important_tab.gd`), `InventoryObjectivesTab`, `InventorySlotButton`, `ChestModal`, `LoreReaderModal`, `LoreLocatorHud`, `ObjectiveHud`, `ObjectiveToast` (`scripts/objective_toast.gd`), `PauseMenuController`, `NowPlayingToast` e `DevMusicPanel`.
 
 ### Coleta de recursos
 
@@ -170,11 +170,20 @@ Grande parte da UI é construída por código, não montada visualmente nas cena
 - `scripts/inventory_ui.gd`: HUD, hotbar, inventário semitransparente com dimensionamento adaptativo por aba, **Você** lado a lado com os slots da **Mochila**, troca rápida com a mão esquerda (`F`), controle de drop com slider de quantidade e abas **Crafting**, **Importantes** e **Objetivos**
 - `scripts/inventory_character_tab.gd`: painel **Você** (`InventoryCharacterTab`) ao lado da grade do inventário, com slots arrastáveis de **Mão Esq.**, armaduras, face/acessórios e mochila removível
 - `scripts/crafting_catalog.gd` e `scripts/inventory_crafting_tab.gd`: receitas e aba **Crafting** (`Baú`, refinamento de `Gravetos` e `Tocha Simples` bloqueada como `WIP`)
-- `scripts/inventory_objectives_tab.gd`: aba **Objetivos** do inventário (`InventoryObjectivesTab`) com filtros **Ativos**, **Concluídos** e **Todos** sincronizada via sinal `objectives_changed`
+- `scripts/inventory_objectives_tab.gd`: aba **Objetivos** do inventário (`InventoryObjectivesTab`) com filtros **Todos**, **Ativos**, **Fixados** e **Concluídos**, ordenação 1-clique (**Padrão**, **A–Z** com normalização de acentos, **Z–A**, **Recentes**, **Status**), cards expansíveis/recolhíveis individualmente com etapas/barra de progresso e ícone de pin para fixar/desafixar objetivos no HUD
 - `scripts/lore_reader_modal.gd`: modal compartilhado de leitura/releitura em pergaminho (`LoreReaderModal`)
 - `scripts/lore_locator_hud.gd`: setas de localização por proximidade para cartas não lidas (`LoreLocatorHud`)
 - `scripts/pause_menu_controller.gd`: menu de pausa e subpainéis (`Sala` no multiplayer, `Música e Sons`, `Vídeo e Tela`, `Controles`, `Créditos`). Em modo multiplayer, abrir a pausa ativa `MultiplayerManager.local_menu_open` sem pausar `SceneTree`, mantendo pacotes ENet e o mundo sincronizados.
 - `scripts/multiplayer_panel.gd`: painel com abas `Criar Sala` / `Entrar` / `Lobby` (no menu principal) e fábrica do subpainel `Sala` (na pausa in-game) com cópia/cola do código e controle de expulsão pelo Host.
+- `scripts/display_manager.gd`: autoload de vídeo/tela (`Janela`, `Janela em Tela Cheia` e `Tela Cheia`), tamanhos predefinidos, atalho `F11` / `Alt+Enter` e persistência
+- `scripts/intro_sequence.gd`: sequência de abertura (`IntroSequence`, layer `28`) executada ao entrar em `main.tscn` com animação do personagem acordando, se levantando, olhando ao redor e monólogo interno em caixa de diálogo
+- `scripts/objective_hud.gd` e `scripts/objective_toast.gd`: gerenciador de objetivos (`ObjectiveHud`) + notificação superior em fila (`ObjectiveToast`). Novos objetivos e conclusões disparam um aviso temporário no topo da tela (*"Enviado para Objetivos"* / *"Objetivo concluído"*) em vez de ficarem presos no HUD; o painel superior esquerdo (`ObjectiveHud`) exibe apenas os objetivos **fixados** pelo jogador (com botão de recolher/expandir na própria barra e persistência de pin/expansão/ordenação no `SaveManager`).
+- `scripts/settings_panels.gd`: fábricas compartilhadas de painéis, botões, controles de áudio, vídeo/tela, controles e créditos
+- `scripts/dev_music_panel.gd`: painel rápido de música
+- `scripts/now_playing_toast.gd`: aviso da faixa atual
+- `scripts/cursor_dot.gd`: cursor customizado (ocultado automaticamente quando modais ou cartas estão abertos)
+
+Isso dá flexibilidade, mas torna ajustes visuais menos óbvios para quem espera encontrar tudo no editor de cenas.
 
 ### Multiplayer Co-op
 
@@ -188,15 +197,6 @@ Autoload: `MultiplayerManager`, em `scripts/multiplayer_manager.gd`, com modelo 
   - **Baús com trava exclusiva:** `_chest_locks` permite apenas um jogador por vez em cada `WorldChest`, impede quebrar um baú aberto por qualquer jogador, replica alterações apenas aos demais pares e libera a trava automaticamente se o portador desconectar.
   - **Recursos e lore sincronizados:** golpes em `Harvestable`/`WorldChest`, cortes em `GrassTuft`, coleta de `BeachShell` e respawns são autorizados pelo Host; cartas e a Carta na Garrafa são compartilhadas com todos os jogadores ao serem encontradas.
   - **Proteção de saves:** apenas o Host grava o progresso em `SaveManager`; clientes têm salvamento manual e auto-save bloqueados.
-- `scripts/display_manager.gd`: autoload de vídeo/tela (`Janela`, `Janela em Tela Cheia` e `Tela Cheia`), tamanhos predefinidos, atalho `F11` / `Alt+Enter` e persistência
-- `scripts/intro_sequence.gd`: sequência de abertura (`IntroSequence`, layer `28`) executada ao entrar em `main.tscn` com animação do personagem acordando, se levantando, olhando ao redor e monólogo interno em caixa de diálogo
-- `scripts/objective_hud.gd`: rastreador dinâmico de **Objetivos** no canto superior esquerdo — inicia apenas com *Explorar a clareira*, cria/atualiza objetivos ao explorar e oculta cada objetivo concluído do HUD após alguns segundos (mantendo o histórico acessível na aba **Objetivos** do inventário)
-- `scripts/settings_panels.gd`: fábricas compartilhadas de painéis, botões, controles de áudio, vídeo/tela, controles e créditos
-- `scripts/dev_music_panel.gd`: painel rápido de música
-- `scripts/now_playing_toast.gd`: aviso da faixa atual
-- `scripts/cursor_dot.gd`: cursor customizado (ocultado automaticamente quando modais ou cartas estão abertos)
-
-Isso dá flexibilidade, mas torna ajustes visuais menos óbvios para quem espera encontrar tudo no editor de cenas.
 
 ## Entradas
 

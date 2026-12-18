@@ -5,10 +5,11 @@ extends CanvasLayer
 const SLOT_SIZE := Vector2(28, 28)
 const CRAFTING_CONTENT_WIDTH := 330.0
 const IMPORTANT_CONTENT_WIDTH := 264.0
-const OBJECTIVES_CONTENT_WIDTH := 264.0
+const OBJECTIVES_CONTENT_WIDTH := 284.0
 const PICKUP_SCENE := preload("res://scenes/pickup.tscn")
 const PauseCtrl := preload("res://scripts/pause_menu_controller.gd")
 const ObjHud := preload("res://scripts/objective_hud.gd")
+const ObjToast := preload("res://scripts/objective_toast.gd")
 const ReaderModalScript := preload("res://scripts/lore_reader_modal.gd")
 const LocatorHudScript := preload("res://scripts/lore_locator_hud.gd")
 const IntroSeqScript := preload("res://scripts/intro_sequence.gd")
@@ -44,6 +45,7 @@ var _drop_bar: DropBarScript
 var _drop_slider: HSlider
 var _pause_controller: PauseCtrl
 var _objective_hud: ObjHud
+var _objective_toast: ObjToast
 var _dev_music_panel: DevMusicPanel
 var _letter_reader: LoreReaderModal
 var _lore_locator: LoreLocatorHud
@@ -113,6 +115,9 @@ func _process(delta: float) -> void:
 func _show_mp_toast(msg: String) -> void:
 	if _mp_toast_lbl == null or msg.is_empty():
 		return
+	var top_y := 38.0 if (_objective_toast != null and _objective_toast.visible) else 8.0
+	_mp_toast_lbl.offset_top = top_y
+	_mp_toast_lbl.offset_bottom = top_y + 14.0
 	_mp_toast_lbl.text = msg
 	_mp_toast_lbl.modulate.a = 1.0
 	_mp_toast_lbl.visible = true
@@ -205,6 +210,15 @@ func set_objectives_filter(mode: String) -> void:
 
 func get_objectives_filter() -> String:
 	return _objectives_section.get_filter_mode() if _objectives_section else "all"
+
+
+func set_objectives_sort(mode: String) -> void:
+	if _objectives_section:
+		_objectives_section.set_sort_mode(mode, _objective_hud)
+
+
+func get_objectives_sort() -> String:
+	return _objectives_section.get_sort_mode() if _objectives_section else "default"
 
 
 func open_important_items_tab() -> void:
@@ -485,11 +499,15 @@ func _build_ui() -> void:
 
 	_objective_hud = ObjHud.new()
 	_objective_hud.objectives_changed.connect(_on_objectives_hud_changed)
+	_objective_hud.objective_notified.connect(_on_objective_notified)
 	root.add_child(_objective_hud)
+
+	_objective_toast = ObjToast.new()
+	root.add_child(_objective_toast)
 
 	_intro_sequence = IntroSeqScript.new()
 	_intro_sequence.intro_started.connect(_sync_objective_hud_visibility)
-	_intro_sequence.intro_finished.connect(_sync_objective_hud_visibility)
+	_intro_sequence.intro_finished.connect(_on_intro_finished)
 	add_child(_intro_sequence)
 
 	_pause_controller = PauseCtrl.new()
@@ -538,12 +556,27 @@ func _on_pause_toggled(is_paused: bool) -> void:
 	_sync_objective_hud_visibility()
 
 
+func _on_intro_finished() -> void:
+	_sync_objective_hud_visibility()
+	var is_loading_save := SaveManager != null and (SaveManager.has_pending_load() or SaveManager.should_skip_intro())
+	if _objective_hud and not is_loading_save:
+		_objective_hud.announce_initial_objective()
+
+
+func _on_objective_notified(kind: String, title: String, subtitle: String) -> void:
+	if _objective_toast:
+		_objective_toast.enqueue_notification(kind, title, subtitle)
+
+
 func _sync_objective_hud_visibility() -> void:
+	var intro_active := _intro_sequence != null and _intro_sequence.is_active()
+	var chest_open := _chest_modal != null and _chest_modal.is_open()
+	var pause_open := _pause_controller != null and _pause_controller.is_menu_open()
+	var hidden := pause_open or Inventory.is_inventory_open or intro_active or chest_open
 	if _objective_hud:
-		var intro_active := _intro_sequence != null and _intro_sequence.is_active()
-		var chest_open := _chest_modal != null and _chest_modal.is_open()
-		var pause_open := _pause_controller != null and _pause_controller.is_menu_open()
-		_objective_hud.set_externally_hidden(pause_open or Inventory.is_inventory_open or intro_active or chest_open)
+		_objective_hud.set_externally_hidden(hidden)
+	if _objective_toast:
+		_objective_toast.set_blocked(hidden)
 
 
 func _make_tab_button(label_text: String, callback: Callable, width: float) -> Button:

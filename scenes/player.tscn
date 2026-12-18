@@ -121,5 +121,6 @@ limit_left = -640
 limit_top = -640
 limit_right = 640
 limit_bottom = 640
+process_callback = 0
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0

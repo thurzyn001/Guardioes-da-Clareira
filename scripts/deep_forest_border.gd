@@ -28,6 +28,7 @@ var _warn_cooldown: float = 0.0
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_to_group("lore_anchor_providers")
 	y_sort_enabled = true
 	_halo_tex = _create_glow_texture(44)

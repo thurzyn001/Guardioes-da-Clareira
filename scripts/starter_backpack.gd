@@ -34,6 +34,7 @@ func setup(
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_to_group("starter_backpacks")
 	add_to_group("lore_locator_targets")
 	_build_visuals()

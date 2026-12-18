@@ -54,6 +54,7 @@ func setup(p_peer_id: int, p_name: String, p_slot: int, p_color: Color, spawn_po
 	accent_color = p_color
 	global_position = spawn_pos
 	_target_pos = spawn_pos
+	reset_physics_interpolation()
 	name = "RemotePlayer_%d" % peer_id
 	if _name_label:
 		_name_label.text = display_name
@@ -69,6 +70,7 @@ func _ready() -> void:
 	add_to_group("players")
 	add_to_group("remote_players")
 	_build_visuals()
+	reset_physics_interpolation()
 
 
 func _build_visuals() -> void:
@@ -145,6 +147,7 @@ func apply_network_state(state: Dictionary) -> void:
 
 	if not _has_received_state or global_position.distance_to(_target_pos) > 96.0:
 		global_position = _target_pos
+		reset_physics_interpolation()
 	_has_received_state = true
 
 	_target_z = maxf(0.0, float(state.get("z", 0.0)))
@@ -196,6 +199,7 @@ func play_remote_swing(aim_dir: Vector2, z_val: float, tool_id: String) -> void:
 	_tool_pivot.rotation = base_angle - 1.05
 	_tool_pivot.z_index = 4 if dir.y >= -0.2 else -1
 	_swing_tween = create_tween()
+	_swing_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_swing_tween.tween_property(_tool_pivot, "rotation", base_angle + 1.10, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_swing_tween.tween_property(_tool_pivot, "rotation", base_angle, 0.10)
 

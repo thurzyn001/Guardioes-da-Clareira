@@ -10,6 +10,7 @@ var _pulse_time: float = 0.0
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	texture = PROMPT_TEX
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	z_index = 26

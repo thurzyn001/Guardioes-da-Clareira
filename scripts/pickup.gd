@@ -35,6 +35,7 @@ func _ready() -> void:
 	if data and data.icon:
 		sprite.texture = data.icon
 	scale = Vector2(0.75, 0.75)
+	reset_physics_interpolation()
 
 
 func _physics_process(delta: float) -> void:

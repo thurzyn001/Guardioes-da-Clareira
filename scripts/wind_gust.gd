@@ -43,6 +43,7 @@ func setup(start_pos: Vector2, direction: Vector2, carry_leaves: bool, objects_p
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	z_index = 35
 	AudioManager.play_sfx("wind_gust", 0.10, -4.0)
 	_build_pixel_motes()

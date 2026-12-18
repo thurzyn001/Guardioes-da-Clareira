@@ -18,6 +18,7 @@ var _pulse_time: float = 0.0
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_to_group("beach_shells")
 	z_index = -5
 	_build_visuals()

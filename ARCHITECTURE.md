@@ -4,7 +4,9 @@ Este documento descreve como o protótipo está organizado hoje. Ele é um mapa 
 
 ## Visão geral
 
-O jogo é um projeto Godot 4.8 em GDScript, com renderização GL Compatibility e viewport base de 480×270. A experiência começa no menu principal e segue para uma única cena de mundo, onde jogador, recursos coletáveis, animais, floresta, inventário e áudio funcionam juntos.
+O jogo é um projeto Godot 4.8 em GDScript, com renderização GL Compatibility, viewport base de 480×270 (`stretch/mode = "canvas_items"`, `default_texture_filter = Nearest`) e interpolação de física 2D nativa (`physics/common/physics_interpolation = true`) para manter rolagem fluida e nítida em monitores de `60 Hz`, `120 Hz`, `144 Hz` ou mais. A experiência começa no menu principal e segue para uma única cena de mundo, onde jogador, recursos coletáveis, animais, floresta, inventário e áudio funcionam juntos.
+
+> **Nota sobre renderização em altas taxas de atualização (`144 Hz+`):** `Player`, `Camera2D` (`CAMERA2D_PROCESS_PHYSICS`), `Pickup` e `RemotePlayer` rodam no clock de física e são interpolados suavemente pelo `RenderingServer` entre quadros, com `snap_2d_transforms_to_pixel` e `snap_2d_vertices_to_pixel` desativados (mantendo filtro `Nearest` e `use_texture_padding` no `TileSet`). Nós animados diretamente em `_process` (fauna, pássaros, folhas, vento, bordas, grama, prompts e `CursorDot`) usam `PHYSICS_INTERPOLATION_MODE_OFF`, e teleportes (carregamento de save, snapshot multiplayer e spawn de `Pickup`/`RemotePlayer`) chamam `reset_physics_interpolation()` (e `camera.reset_smoothing()` quando aplicável).
 
 ```mermaid
 flowchart TD

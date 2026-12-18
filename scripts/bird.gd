@@ -36,6 +36,7 @@ func setup_flight(start_tree: Harvestable, end_tree: Harvestable, fallback_start
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	z_index = 40
 	_build_visuals()
 	_sprite.flip_h = (_end_pos.x < _start_pos.x)

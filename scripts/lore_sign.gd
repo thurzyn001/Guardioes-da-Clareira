@@ -124,6 +124,7 @@ func _on_host_lost() -> void:
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_to_group("lore_signs")
 	_build_sign_node()
 	_apply_anchor_visuals()

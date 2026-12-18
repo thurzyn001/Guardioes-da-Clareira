@@ -484,6 +484,7 @@ func _trigger_water_fear(push_normal: Vector2, approach_dir: Vector2) -> void:
 		_water_fear_tween.kill()
 	if is_inside_tree():
 		_water_fear_tween = create_tween()
+		_water_fear_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 		_water_fear_tween.tween_property(anim_sprite, "scale", Vector2(0.88, 1.14), 0.06)
 		_water_fear_tween.tween_property(anim_sprite, "rotation", -0.11, 0.05)
 		_water_fear_tween.tween_property(anim_sprite, "rotation", 0.11, 0.06)
@@ -798,6 +799,10 @@ func import_save_state(data: Dictionary) -> void:
 		var px := clampf(float(raw_pos[0]), -465.0, 465.0)
 		var py := clampf(float(raw_pos[1]), -445.0, 520.0)
 		global_position = Vector2(px, py)
+		reset_physics_interpolation()
+		if camera:
+			camera.reset_smoothing()
+			camera.reset_physics_interpolation()
 	velocity = Vector2.ZERO
 	_is_acting = false
 	_is_crouching = false

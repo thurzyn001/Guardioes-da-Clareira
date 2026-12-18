@@ -29,6 +29,7 @@ var _is_breaking: bool = false
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_hp = max_hp
 	_base_sprite_pos = sprite.position
 	hit_particles.color = hit_particle_color

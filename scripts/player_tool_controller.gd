@@ -283,6 +283,7 @@ func play_tool_swing(aim_dir: Vector2, z_height: float) -> void:
 
 	_tool_pivot.rotation = wrapf(_tool_pivot.rotation, -PI, PI)
 	_swing_tween = _owner.create_tween()
+	_swing_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_swing_tween.tween_property(_tool_pivot, "rotation", windup_rot, 0.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_swing_tween.tween_property(_tool_pivot, "rotation", strike_rot, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_swing_tween.tween_property(_tool_pivot, "rotation", rest_rot, 0.09).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

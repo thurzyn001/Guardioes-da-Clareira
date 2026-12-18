@@ -163,6 +163,7 @@ var _seagull_timer: float = 12.0
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_to_group("south_beach_border")
 	y_sort_enabled = true
 	_wave_rng.randomize()

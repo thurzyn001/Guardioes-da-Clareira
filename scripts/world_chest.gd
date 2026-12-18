@@ -38,6 +38,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_hp = max_hp
 	collision_layer = 16 # Buildings
 	collision_mask = 0

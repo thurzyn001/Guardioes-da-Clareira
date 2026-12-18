@@ -49,6 +49,7 @@ func setup_swirl(swirl_host: Node2D, radius: float, start_angle: float, duration
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	texture = _custom_texture if _custom_texture != null else LEAF_TEX
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	z_index = 25

@@ -281,6 +281,24 @@ func _test_player_action_regression() -> void:
 	player._update_floating_widgets()
 	_assert_eq(player.sleep_bubble.z_index, 6, "South-facing sleep_bubble restores z_index=6")
 
+	# High-refresh-rate (144Hz+) anti-blur & physics interpolation invariants
+	_assert_true(bool(ProjectSettings.get_setting("physics/common/physics_interpolation", false)), "Physics interpolation enabled globally for smooth high-refresh-rate rendering")
+	_assert_true(not bool(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_transforms_to_pixel", true)), "snap_2d_transforms_to_pixel disabled so canvas_items interpolation scrolls smoothly at 144Hz")
+	_assert_true(not bool(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_vertices_to_pixel", true)), "snap_2d_vertices_to_pixel disabled to prevent conflicting vertex snapping during camera glide")
+	_assert_eq(int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter", -1)), 0, "Default canvas texture filter stays NEAREST for crisp pixel art")
+	_assert_eq(player.camera.process_callback, Camera2D.CAMERA2D_PROCESS_PHYSICS, "Player Camera2D runs in PHYSICS callback synchronized with physics interpolation")
+	_assert_true(player.camera.position_smoothing_enabled, "Player Camera2D preserves smooth follow")
+	player.import_save_state({"position": [120.0, -45.0], "stamina": 85.0, "body_sector": 2})
+	_assert_eq(player.global_position, Vector2(120.0, -45.0), "Player import_save_state teleports cleanly with interpolation reset")
+
+	var critter_probe: Node = (load("res://scripts/critter_base.gd") as GDScript).new()
+	_assert_eq(critter_probe.physics_interpolation_mode, Node.PHYSICS_INTERPOLATION_MODE_OFF, "CritterBase disables physics interpolation so _process fauna stays smooth at 144Hz")
+	critter_probe.free()
+	var prompt_probe: Node = (load("res://scripts/world_key_prompt.gd") as GDScript).new()
+	root.add_child(prompt_probe)
+	_assert_eq(prompt_probe.physics_interpolation_mode, Node.PHYSICS_INTERPOLATION_MODE_OFF, "WorldKeyPrompt disables physics interpolation so _process bobbing stays smooth at 144Hz")
+	prompt_probe.queue_free()
+
 	player.queue_free()
 	await process_frame
 

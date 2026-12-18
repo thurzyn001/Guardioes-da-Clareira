@@ -25,7 +25,7 @@ Você controla um pequeno personagem de cabelo azul despertando em uma clareira 
 - Sons ambientes e efeitos sonoros com controle anti-empilhamento
 - Menu principal compacto (**Novo Jogo**, **Continuar** visível apenas quando existem saves para listar/selecionar/editar/deletar com data e hora de criação, **Multiplayer**, **Opções** e **Sair**) e pausa compacta (com **Salvar Jogo** manual e salvamento automático ao sair; em multiplayer, pausa local sem congelar a sala e subpainel **Sala**), com **Áudio**, **Vídeo**, **Controles** e **Créditos** unificados em um painel com abas no estilo do inventário
 - **Modo Multiplayer Co-op (até 4 jogadores):** o Host cria uma sala (com novo mundo ou save existente) e gera um **código de convite** (`XXXX-XXXX-XXXXX`) copiável para convidar até **3 amigos** via ENet UDP (`24565–24584`). Sincroniza jogadores remotos (movimento, animações, ferramentas, mochila e balão de sono), recursos da clareira e praia, coleta atômica sem duplicação de itens, baús com trava exclusiva para quem está usando (destravamento automático em desconexão), descoberta compartilhada de cartas/garrafa e proteção de saves locais para convidados
-- Três modos de exibição (**Janela**, **Janela em Tela Cheia** e **Tela Cheia**) com seleção de tamanhos predefinidos e persistência
+- Três modos de exibição (**Janela**, **Janela em Tela Cheia** e **Tela Cheia**) com seleção de tamanhos predefinidos, persistência e interpolação de física 2D nativa para rolagem nítida e fluida em monitores de `60 Hz`, `120 Hz`, `144 Hz` ou mais
 - Escalonamento responsivo (`expand`, mínimo `640×360`) e exportação para Windows
 - Suíte automatizada de testes headless (`tests/run_tests.gd`)
 

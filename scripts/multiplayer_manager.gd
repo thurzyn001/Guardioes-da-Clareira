@@ -1137,6 +1137,11 @@ func apply_world_snapshot(snapshot: Dictionary) -> void:
 	var local_player := _get_local_player()
 	if local_player and raw_spawn is Array and (raw_spawn as Array).size() >= 2:
 		local_player.global_position = Vector2(float(raw_spawn[0]), float(raw_spawn[1]))
+		local_player.reset_physics_interpolation()
+		var cam := local_player.get("camera") as Camera2D
+		if cam:
+			cam.reset_smoothing()
+			cam.reset_physics_interpolation()
 
 	# Spawn remote avatars for Host & all other guests
 	_deserialize_players(snapshot.get("players", []) as Array)

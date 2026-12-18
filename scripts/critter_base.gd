@@ -14,6 +14,11 @@ var _alert_timer: float = 0.0
 var _alert_offset_y: float = -12.0
 
 
+func _init() -> void:
+	# Critters move inside _process; disable physics interpolation so they glide natively at any monitor refresh rate.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
 static func build_frames_from_sheet(sheet: Texture2D, defs: Array) -> SpriteFrames:
 	# Each entry in defs: {"name": String, "row": int, "cols": Array, "fps": float, "loop": bool}
 	var sf := SpriteFrames.new()

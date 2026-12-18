@@ -41,7 +41,8 @@ func trigger_camera_shake(strength: float, duration: float) -> void:
 
 
 func update_camera(delta: float) -> void:
-	_camera.zoom = _camera.zoom.lerp(Vector2.ONE * target_zoom, minf(1.0, delta * 12.0))
+	var zoom_blend := 1.0 - exp(-12.0 * delta)
+	_camera.zoom = _camera.zoom.lerp(Vector2.ONE * target_zoom, zoom_blend)
 	if _shake_timer > 0.0:
 		_shake_timer = maxf(0.0, _shake_timer - delta)
 		var falloff := _shake_timer / _shake_duration

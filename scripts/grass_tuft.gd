@@ -26,6 +26,7 @@ var _is_cut: bool = false
 
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	collision_layer = 64
 	add_to_group("grass_tufts")
 	anim_sprite.sprite_frames = _get_or_build_frames()

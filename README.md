@@ -1,12 +1,12 @@
-# ProjetoSemNome
+# Guardiões da Clareira
 
-Protótipo de jogo 2D aconchegante em pixel art, feito em **Godot 4.8**, com exploração, coleta de recursos, inventário, ferramentas, animais, música ambiente e uma lore sombria escondida além de um muro de pedra.
+Protótipo de jogo 2D aconchegante e misterioso em pixel art feito em **Godot 4.8**. Você desperta sem memórias em uma clareira tranquila entre uma floresta murada e escura ao norte — onde olhos amarelos vigiam além das lanternas — e uma praia viva ao sul com ondas, rochedos, um farol abandonado e um barco quebrado. Explore, colete recursos, fabrique itens, organize baús e junte pistas através das cartas deixadas pelo local.
 
-> O jogo e o personagem ainda não têm nome oficial. `ProjetoSemNome` é o nome atual do projeto e do repositório.
+> **Guardiões da Clareira** é o título adotado para o projeto (o nome oficial do protagonista ainda está em aberto).
 
 ## Sobre o jogo
 
-Você controla um pequeno personagem de cabelo azul em uma clareira cercada por pinheiros. Durante o dia, o clima é calmo: dá para cortar árvores, quebrar pedras, coletar madeira e pedra, ouvir música, observar bichinhos e descansar. Mas as cartas deixadas pela clareira contam outra história: olhos amarelos vigiam no escuro, e ninguém deveria entrar na floresta sem levar uma luz.
+Você controla um pequeno personagem de cabelo azul despertando em uma clareira cercada por pinheiros ao norte e por uma praia de águas vivas ao sul. Durante a calmaria, dá para coletar madeira, gravetos, seiva, pedras e conchas, fabricar baús e suprimentos, ouvir música, observar os animais e descansar. Mas as cartas deixadas pela clareira e na garrafa da praia contam outra história: olhos amarelos vigiam na escuridão além do muro, e ninguém deveria cruzar a fronteira sem levar uma luz.
 
 ## O que já existe
 
@@ -58,8 +58,8 @@ Você controla um pequeno personagem de cabelo azul em uma clareira cercada por 
 ### Passo a passo
 
 ```bash
-git clone https://github.com/thurzyn001/ProjetoSemNome.git
-cd ProjetoSemNome
+git clone https://github.com/thurzyn001/GuardioesDaClareira.git
+cd GuardioesDaClareira
 ```
 
 No Windows, é só dar dois cliques em **`abrir-godot.bat`** na raiz do projeto: ele encontra o Godot 4.8 instalado via winget e abre o editor já com o projeto. Depois pressione **F5** para jogar.
@@ -88,7 +88,7 @@ No Windows, o script `build.ps1` procura o Godot 4.8, baixa os templates de expo
 .\build.ps1
 ```
 
-O executável é gerado em `builds/ProjetoSemNome.exe`. A pasta `builds/` não é versionada.
+O executável é gerado em `builds/GuardioesDaClareira.exe`. A pasta `builds/` não é versionada.
 
 ## Estrutura do projeto
 

@@ -1,5 +1,5 @@
 @echo off
-rem Abre o ProjetoSemNome no editor do Godot 4.8 com dois cliques.
+rem Abre Guardiões da Clareira no editor do Godot 4.8 com dois cliques.
 rem Procura o Godot instalado via winget; se nao achar, tenta o PATH.
 setlocal
 cd /d "%~dp0"

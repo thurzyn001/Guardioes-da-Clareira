@@ -94,7 +94,7 @@ func _build_menu_ui() -> void:
 	center.add_child(_main_card)
 
 	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(170, 0)
+	vbox.custom_minimum_size = Vector2(182, 0)
 	vbox.add_theme_constant_override("separation", 4)
 	_main_card.add_child(vbox)
 
@@ -110,9 +110,9 @@ func _build_menu_ui() -> void:
 	icon_center.add_child(icon_rect)
 
 	var title := Label.new()
-	title.text = "ProjetoSemNome"
+	title.text = "Guardiões da Clareira"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 14)
+	title.add_theme_font_size_override("font_size", 13)
 	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72, 1.0))
 	title.add_theme_color_override("font_outline_color", Color(0.14, 0.09, 0.12, 1.0))
 	title.add_theme_constant_override("outline_size", 2)

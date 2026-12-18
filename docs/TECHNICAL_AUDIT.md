@@ -1,4 +1,4 @@
-# Auditoria Técnica — ProjetoSemNome
+# Auditoria Técnica — Guardiões da Clareira
 
 Registro da auditoria completa de gameplay, animações, colisão, áudio, UI e origem dos assets realizada no projeto.
 

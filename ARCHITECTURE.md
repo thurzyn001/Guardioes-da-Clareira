@@ -1,4 +1,4 @@
-# Arquitetura do ProjetoSemNome
+# Arquitetura do Guardiões da Clareira
 
 Este documento descreve como o protótipo está organizado hoje. Ele é um mapa do código atual, não uma promessa de que tudo já está no lugar ideal.
 
@@ -188,7 +188,7 @@ São salvos em `user://`: configurações de áudio (`audio_settings.cfg`), conf
 
 - Preset de exportação: Windows Desktop, em `export_presets.cfg`
 - Script de build: `build.ps1`
-- Saída local: `builds/ProjetoSemNome.exe`, fora do versionamento
+- Saída local: `builds/GuardioesDaClareira.exe`, fora do versionamento
 
 ## Dívidas técnicas conhecidas
 

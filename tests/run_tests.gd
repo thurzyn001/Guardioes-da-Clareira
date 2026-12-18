@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless unit, regression, and end-to-end integration test suite for ProjetoSemNome.
+## Headless unit, regression, and end-to-end integration test suite for Guardiões da Clareira.
 ## Avoids top-level preloads/project class_name types so Godot --script loads autoloads cleanly first.
 
 var _inv: Node
@@ -55,7 +55,7 @@ func _assert_eq(actual: Variant, expected: Variant, msg: String) -> void:
 
 
 func _run_all() -> void:
-	print("=== ProjetoSemNome Headless Test Suite ===")
+	print("=== Guardiões da Clareira Headless Test Suite ===")
 	_test_inventory_and_stacking()
 	_test_player_components()
 	await _test_player_action_regression()

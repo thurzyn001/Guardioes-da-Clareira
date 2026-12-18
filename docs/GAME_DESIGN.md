@@ -1,4 +1,4 @@
-# Game Design & Roadmap — ProjetoSemNome
+# Game Design & Roadmap — Guardiões da Clareira
 
 > [!IMPORTANT]
 > Este documento define a visão oficial de design, narrativa e sistemas planejados para as próximas fases do projeto. As mecânicas aqui descritas servem como especificação e **não** estão todas implementadas no protótipo atual (veja [README.md](../README.md) e [ARCHITECTURE.md](../ARCHITECTURE.md) para o estado atual).
@@ -19,7 +19,7 @@ Para decisão final do autor no `TODO.md`:
 | :--- | :--- | :--- | :--- |
 | **1 (Recomendada)** | **Lumiar** *(ou **Clareira de Âmbar**)* | **Lino** | Evoca a fronteira entre a luz acolhedora das lanternas e o breu do norte |
 | **2** | **Além do Musgo** | **Noa** | Destaca o mistério do muro antigo e a exploração gradual |
-| **3** | **Guardiões da Clareira** | **Téo** | Foca no papel das sentinelas, resina de pinheiro e proteção do refúgio |
+| **Escolhido (Jogo)** | **Guardiões da Clareira** | **Téo** *(em aberto)* | Foca no papel das sentinelas, resina de pinheiro e proteção do refúgio |
 
 ---
 

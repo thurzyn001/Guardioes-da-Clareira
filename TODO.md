@@ -1,4 +1,4 @@
-# TODO do ProjetoSemNome
+# TODO do Guardiões da Clareira
 
 Lista viva de tarefas, bugs, dívidas técnicas e ideias. Marque com `[x]` quando terminar e, se possível, anote o commit que resolveu.
 
@@ -89,7 +89,7 @@ Prioridades:
 ## Arte, áudio e performance
 
 - [ ] **P1 — Converter músicas de WAV para OGG Vorbis:** os `53` WAVs ocupam `26,4 MB` (`99,5%` de `assets/`); converter `track_01..10.wav` para `.ogg` com `ffmpeg` (comando em `docs/TECHNICAL_AUDIT.md`) reduz ~`20 MB` do repositório e da build.
-- [ ] **P1 — Definir nome oficial do jogo e do protagonista:** escolher entre as propostas em `docs/GAME_DESIGN.md` e criar arte final de capa/ícone.
+- [ ] **P1 — Definir nome oficial do protagonista e capa:** nome do jogo definido como **Guardiões da Clareira**; escolher nome do protagonista (`Téo`, `Lino`, `Noa`, etc. em `docs/GAME_DESIGN.md`) e criar arte final de capa/ícone.
 - [ ] **P2 — Camadas completas no ícone Windows (`assets/icon.ico`):** incluir `64×64` e `128×128` para eliminar avisos de exportação do Windows Desktop.
 - [ ] **P2 — Refino de pixel art:**
   - Revisar sprites antigos (`tree.png`, `rock.png`, `deep_pine.png`, animais e `player_sheet.png`) quanto a pixels semitransparentes residuais nas bordas.

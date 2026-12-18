@@ -1,6 +1,6 @@
-<#
+﻿<#
 .SYNOPSIS
-    Builds ProjetoSemNome for Windows (.exe) and creates a Desktop shortcut with the custom icon.
+    Builds Guardiões da Clareira for Windows (.exe) and creates a Desktop shortcut with the custom icon.
 .PARAMETER SkipTemplateDownload
     Fail instead of downloading Godot 4.8 export templates if they are missing.
 #>
@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = "Stop"
 $ProjectRoot = $PSScriptRoot
 $BuildsDir = Join-Path $ProjectRoot "builds"
-$ExePath = Join-Path $BuildsDir "ProjetoSemNome.exe"
+$ExePath = Join-Path $BuildsDir "GuardioesDaClareira.exe"
 $IconPath = Join-Path $ProjectRoot "assets\icon.ico"
 
 # 1. Locate Godot 4.8 console executable
@@ -71,7 +71,7 @@ if (-not (Test-Path $WinTemplate)) {
 
 # 3. Export Windows release build
 New-Item -ItemType Directory -Force -Path $BuildsDir | Out-Null
-Write-Host "Exporting ProjetoSemNome.exe..." -ForegroundColor Cyan
+Write-Host "Exporting GuardioesDaClareira.exe..." -ForegroundColor Cyan
 & $GodotExe --headless --path $ProjectRoot --export-release "Windows Desktop" $ExePath
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ExePath)) {
     throw "Godot export failed with exit code $LASTEXITCODE"
@@ -79,12 +79,12 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ExePath)) {
 
 # 4. Create Windows Desktop shortcut (.lnk) with custom icon
 $DesktopDir = [Environment]::GetFolderPath("Desktop")
-$ShortcutPath = Join-Path $DesktopDir "ProjetoSemNome.lnk"
+$ShortcutPath = Join-Path $DesktopDir "Guardiões da Clareira.lnk"
 $WshShell = New-Object -ComObject WScript.Shell
 $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
 $Shortcut.TargetPath = $ExePath
 $Shortcut.WorkingDirectory = $BuildsDir
-$Shortcut.Description = "ProjetoSemNome"
+$Shortcut.Description = "Guardiões da Clareira"
 if (Test-Path $IconPath) {
     $Shortcut.IconLocation = "$IconPath,0"
 }

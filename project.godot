@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="ProjetoSemNome"
+config/name="Guardiões da Clareira"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://assets/icon.png"

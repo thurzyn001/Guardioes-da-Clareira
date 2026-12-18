@@ -1,6 +1,6 @@
-﻿<#
+<#
 .SYNOPSIS
-    Builds Guardiões da Clareira for Windows (.exe) and creates a Desktop shortcut with the custom icon.
+    Builds Guardioes da Clareira for Windows (.exe) and creates a Desktop shortcut with the custom icon.
 .PARAMETER SkipTemplateDownload
     Fail instead of downloading Godot 4.8 export templates if they are missing.
 #>
@@ -78,13 +78,19 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ExePath)) {
 }
 
 # 4. Create Windows Desktop shortcut (.lnk) with custom icon
+# Construct accented characters via [char] so Windows PowerShell 5.1 never mangles UTF-8 without BOM.
+$GameDisplayName = "Guardi" + [char]0x00F5 + "es da Clareira"
 $DesktopDir = [Environment]::GetFolderPath("Desktop")
-$ShortcutPath = Join-Path $DesktopDir "Guardiões da Clareira.lnk"
+$MojibakeShortcut = Join-Path $DesktopDir ("Guardi" + [char]0x00C3 + [char]0x00B5 + "es da Clareira.lnk")
+if (Test-Path -LiteralPath $MojibakeShortcut) {
+    Remove-Item -LiteralPath $MojibakeShortcut -Force -ErrorAction SilentlyContinue
+}
+$ShortcutPath = Join-Path $DesktopDir "$GameDisplayName.lnk"
 $WshShell = New-Object -ComObject WScript.Shell
 $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
 $Shortcut.TargetPath = $ExePath
 $Shortcut.WorkingDirectory = $BuildsDir
-$Shortcut.Description = "Guardiões da Clareira"
+$Shortcut.Description = $GameDisplayName
 if (Test-Path $IconPath) {
     $Shortcut.IconLocation = "$IconPath,0"
 }
